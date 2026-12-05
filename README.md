@@ -1,19 +1,60 @@
 # nano-pong
 
-### Graphene bilayer — WebGPU simulation
+### Pong on a magic-angle graphene bilayer — single-file WebGPU simulation
 
 **[▶ Live demo — flexi23.github.io/nano-pong](https://flexi23.github.io/nano-pong/)**
 
 ![Graphene bilayer simulation — twisted lattice, π currents, magnetic Fe₁₃ ball and its closed flux loops](preview.png)
 
-A single-file WebGPU simulation of a rectangular honeycomb sheet of carbon
-mass points connected by physically simulated spring bonds. **The bilayer
-is always present** — the second, twist-angle-adjustable layer shares one
-common mounting frame with the first — π electrons (with their silent
-Fermi sea) evolve via tight-binding, and the resulting charge density and
-in-plane E-field are visualized as an EM overlay. A magnetic iron ball
-rolls, tumbles and levitates on the reactive substrate.
-Open `index.html` in a WebGPU-capable browser (Chrome/Edge 113+, current Firefox).
+**The twist is the game.** nano-pong is Pong at the nanometer scale — two
+force-field paddles, one magnetic ball — played on a **twisted graphene
+bilayer at the magic angle 1.1°**. That twist is not scenery: it is the
+prerequisite the whole game principle stands on.
+
+**twist ≈ 1.1° → superconductivity below 2 K (Cao et al. 2018) → Meissner screening currents → the ball levitates**
+
+The ball is a 13-atom iron cluster (Fe₁₃). Below T_c the superconducting
+sheet carries it on a cushion of Meissner screening currents: it settles
+~7–8 nm above the graphene in a zero-impact equilibrium, and a cooling
+sheet catches a falling ball instead of letting it crash through. Fire EM
+pulses to push the lattice past T_c and the cushion collapses — the ball
+drops onto the carbon, and its impacts keep the sheet hot — until the
+cryostat cools the substrate back through the transition and levitation
+re-engages. That thermal tug-of-war runs underneath every rally, and the
+twist slider is its master switch: stray more than ±0.3° from 1.1° and
+the stats bar plainly answers **SC? 1.1°** — no superconductivity, no
+levitation, no cushion to play on.
+
+Because the game stands on the twist, **the bilayer is always present** —
+there is no monolayer mode. Both honeycomb layers share one common mounting
+frame; only the lattices are rotated against each other, the second layer
+generated oversized and clamped at the window so the frame stays covered
+at every angle.
+
+Underneath runs the full machine, physically simulated: ~1,000,000 carbon
+mass points in spring-bonded honeycomb lattices across both layers, π
+electrons evolving via tight-binding over a silent Fermi sea,
+superconductivity decided per atom by the local kinetic temperature, and
+the magnetic Fe₁₃ ball that rolls, tumbles and levitates on the reactive
+substrate. Everything lives in one file: open `index.html` in a
+WebGPU-capable browser (Chrome/Edge 113+, current Firefox).
+
+## Pong mode
+
+The game itself: a physically based Pong on the reactive substrate. The
+ball is the **icosahedral Fe₁₃ ball** (13 atoms with cohesion springs —
+it wobbles on impacts and **spins when hit off-center**), the paddles are
+repulsive force-field bars (left cyan W/S, right magenta ↑/↓) that add
+"english" from the hit offset, and every touch of the ball **kicks the
+carbon lattice** (a compute pass gives nearby atoms an impulse — bounces
+leave real ripples and light up the strain colors). The ball is
+magnetic: firing EM pulses (vortex/skyrmion presets) under it yanks it
+around — emergent power moves. The superconducting substrate is part of
+the match, too: while the sheet beneath the ball stays below T_c it
+rides the Meissner cushion, and a rally that heats it past 2 K drops it
+onto the carbon — the twist angle decides whether there is a cushion at
+all (see *Superconductivity*). Scoring: crossing the goal line serves
+toward the conceding side; a minimum rally speed is maintained.
 
 ## Scale — what the atom budget amounts to
 
@@ -126,11 +167,14 @@ large twist angles). The stats panel shows the exact live total.
 - Rim atoms (outermost dimer column and two outer rows) are pinned to their
   rest positions — the virtual mounting frame.
 
-## Second layer (twisted bilayer)
+## The twisted bilayer
 
-A second, independently simulated honeycomb layer is overlaid on the first.
-Both layers share one common mounting frame: only the lattices are twisted
-against each other. The second layer is generated **oversized** — sized so
+The bilayer is not an add-on — it is the device. Two independently
+simulated honeycomb layers share one common mounting frame; only the
+lattices are twisted against each other, and the twist angle is the
+model's master parameter — it sets the moiré pattern, the interlayer
+tunneling and, at the magic angle, superconductivity itself. The second
+layer is generated **oversized** — sized so
 that the rotated sheet fully covers the frame window at the current twist
 angle — and is **clamped at the window boundary**. Rendering trims it to
 the window, like a real stacked-flake device. The twist slider spans
@@ -206,8 +250,9 @@ The superconducting state is gated on this *measured* temperature, not on
 the slider — so you can watch the transition dynamically: fire EM pulses
 (each deposits ~2.2 K at lamp 30 via electron–phonon coupling) to heat
 the sheet past T_c, see the indicator flip to **SC? T** while the
-field-line bundle loses its Meissner repulsion, then watch the cryostat
-cool it back through the transition as SC re-engages.
+field-line bundle loses its Meissner repulsion (the mirror-image system
+switches off and the lines plunge through the sheet), then watch the
+cryostat cool it back through the transition as SC re-engages.
 
 **Honest note on the barrier:** the bare anisotropy barrier of a free
 Fe₁₃ is tiny — E = K·V ≈ 0.001–0.02 k_BT at 300 K (E/k_B ≈ 2–6 K) — it
@@ -296,14 +341,17 @@ beam. The channel is tilt-independent and scales with the "Fe force"
 slider.
 
 **Traced 3D field lines.** With "Field lines 3D (N→S)" enabled (default
-on), a bundle of integral curves is path-integrated through the **full 3D
-field** of the ball: **two cone rings around the magnetic axis** near
+on), a bundle of integral curves is path-integrated **on the GPU** (one
+compute invocation per line, retraced every other frame) through the
+**full 3D field** of the ball: **two cone rings around the magnetic
+axis** near
 the north pole (10° and 22° polar angle), azimuthally offset by half a
 step between the rings, the FL count slider setting the total number
 of lines (default 14 = 7+7). All seeds sit
 at the **FL radius** (1–8 nm, the seed distance = the loop size). Each
-line follows B̂ with a fine adaptive step (the full 13-dipole sum
-everywhere, forward on the north side, backward on the south side) until
+line follows B̂ with a fine adaptive step (the 13-dipole sum with the
+**identical arithmetic as the bond→ball Lorentz exchange F = J × B**,
+forward on the north side, backward on the south side) until
 it re-enters the ball, then **closes with a straight segment through the
 ball interior — one complete flux loop per seed**.
 The shading is a **north–south gradient: RED on the north-pole side,
@@ -313,12 +361,16 @@ glows red where it leaves the north pole and pales to white as it
 enters the south pole (the white end keeps a readable brightness floor);
 the interior closing segment is dim red-violet. On top there is a
 **Z-transparency**: the lines are opaque near the graphene and fade
-with altitude (floor at 20 %) — the Meissner-bent parts hugging the
-sheet stay strong while the arcs high above thin out, a depth cue
+with altitude (floor at 20 %) — a depth cue
 along Z that also makes the bundle breathe with the ball's bounce.
-In the superconducting state the **mirror-image dipole system** below
-the sheet is included everywhere (the exact Meissner boundary): the
-bundle bends over the graphene instead of crossing it — lose SC (heat
+The traced field is the **13-dipole sum with the identical arithmetic
+the composite bond forces on the ball act along** (F = J × B in the
+Lorentz exchange) — plus, in the superconducting state, the **13 mirror
+dipoles** below the sheet: the equivalent-field picture of the same
+screening currents the force path computes locally (tracer only — the
+force itself stays emergent, no image dipole ever acts on the ball).
+The bundle bends over the graphene instead of crossing it — the
+idealized Meissner boundary B⊥ = 0; lose SC (heat
 past T_c) and the lines plunge through the sheet. Line brightness falls
 with distance from the ball, so the bundle density expresses the field
 strength; the lines are drawn as
@@ -356,15 +408,6 @@ with the same hue wheel: hue = in-plane azimuth of μ̂, lightness = μ̂z.
 speak the same color language: an atom's color tells you which field
 direction it sends into the sheet.
 
-### Numerics note (f32 underflow)
-
-The kernel is evaluated in **nanometers, not SI meters**. In meters, r⁵
-at r ≈ 26 nm falls below the smallest normal f32 (≈ 1.2·10⁻³⁸); GPUs
-flush such denormals to zero, the division produces inf/NaN, and every
-bond inside that radius rendered black — a ~26-50 nm black disk around
-the ball. In nanometers r⁵ spans ~10⁻⁵ … 10⁹, comfortably inside f32 at
-every distance the lattice can resolve.
-
 ## Design principle — kernels on edges, not grids
 
 All field quantities shown on the lattice are evaluated **exactly where
@@ -377,8 +420,9 @@ back for the bond visualizations:
 - **Bond currents** — the tight-binding current operator j_ij ∝
   Im(conj(ψᵢ)·ψⱼ) is evaluated per edge.
 - **Bond B-field** — the ball's dipole kernel is summed at every bond
-  midpoint, in nanometer units (see the f32-underflow numerics note under
-  *Bond B-field*).
+  midpoint, in nanometer units (in SI meters, r⁵ would drop below the
+  smallest normal f32 within ~26 nm of the ball; GPUs flush such
+  denormals to zero and the division turns inf/NaN).
 - **Fe ball force** — the Biot–Savart kernel of all live bond currents
   is summed at the ball position and a 7-point stencil (F = μ∇B_z).
 
@@ -389,20 +433,6 @@ not tractable per frame, so excited charge is splatted with a B-spline
 *kernel* onto a potential grid and relaxed with Jacobi iterations. That
 grid is a Poisson *solver* for physics input — it is never sampled for
 the bond visualizations.
-
-## Pong mode
-
-A physically based Pong on the reactive substrate: the ball is the
-**icosahedral Fe₁₃ ball** (13 atoms with cohesion springs — it wobbles on
-impacts and **spins when hit off-center**), paddles are repulsive force-field
-bars
-(left cyan W/S, right magenta ↑/↓) that add "english" from the hit
-offset, and every touch of the ball **kicks the carbon lattice** (a
-compute pass gives nearby atoms an impulse — bounces leave real ripples
-and light up the strain colors).
-The ball is magnetic: firing EM pulses (vortex/skyrmion presets) under it
-yanks it around — emergent power moves. Scoring: crossing the goal line
-serves toward the conceding side; a minimum rally speed is maintained.
 
 ## Magnetic Fe ball
 

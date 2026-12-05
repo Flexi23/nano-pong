@@ -208,14 +208,17 @@
     <b>1,000,000 atoms</b> ⇒ area ≈ 26,200 nm², i.e. a patch of about
     <span class="val">170 nm × 154 nm</span> — smaller than the wavelength of
     visible light. A human hair (~80 µm) is roughly <b>500× wider</b>.<br><br>
-    <b>Second layer:</b> independently simulated, overlaid with an adjustable
-    twist angle — initially the <span class="val">golden angle</span>
-    (≈ 137.51°), producing a quasiperiodic moiré pattern. Both layers are
-    clamped to the same frame: layer 2 is generated oversized so its atoms
-    reach the frame at any twist angle. No interlayer forces yet.<br><br>
+    <b>Bilayer:</b> the second honeycomb layer is always present — both
+    layers are clamped to the same frame, only the lattices are twisted
+    against each other (layer 2 is generated oversized so its atoms reach
+    the frame at any twist angle). The default twist is the
+    <span class="val">magic angle 1.1°</span>: only within ~±0.3° of it
+    does the bilayer become superconducting below 2 K — the Meissner
+    currents that levitate the Fe ball. The twist slider spans one full
+    120° C₃ period of the honeycomb.<br><br>
     <b>Bond colors:</b> without electrons — <b>mechanical strain</b>
     (blue = compressed, red = stretched vs. the 0.142 nm rest length — not
-    heat; thermal agitation is the "Vibration" slider). With electrons on —
+    heat; thermal agitation is the "Temp" slider). With electrons on —
     π density (inferno, zebra-bandable); with "Bond currents" — tight-binding
     currents j<sub>ij</sub>. Currents render independently of "Show bonds":
     switching bonds off isolates the current view.<br><br>
@@ -1509,6 +1512,161 @@ fn vsFL(@builtin(vertex_index) vi: u32, @builtin(instance_index) si: u32) -> VOu
 fn fsFL(in: VOut) -> @location(0) vec4<f32> { return in.col; }
 `;
 
+// ---- GPU field-line tracer: one invocation per line ----
+// The field is a VERBATIM copy of the ball's 13-dipole arithmetic in
+// SHADER_KICK — the F = J × B exchange that produces the composite bond
+// forces on the ball — so the traced lines are exactly the field that acts
+// on the bonds. Data comes from feDipBuf (the always-fresh ball dipoles:
+// center + 12 satellites, μ̂ in [2..4].w). Segments/colors go straight into
+// the buffers the FLINES render shader draws; per-line stats feed FL_INFO.
+const SHADER_FLTRACE = /* wgsl */`
+struct FLTrParams {
+  zSurf: f32,    // graphene surface z [nm] = mirror plane in the SC state
+  seedR: f32,    // seed radius = loop size [nm]
+  count: u32,    // number of lines
+  scOn: u32,     // SC state: add the 13 mirror dipoles (Meissner boundary)
+};
+@group(0) @binding(0) var<uniform> P: FLTrParams;
+@group(0) @binding(1) var<storage, read> dip: array<vec4<f32>, 13>;  // xyz [m]; [2..4].w = μ̂
+@group(0) @binding(2) var<storage, read_write> seg: array<vec4<f32>>;   // position pairs
+@group(0) @binding(3) var<storage, read_write> scol: array<vec4<f32>>;  // per-segment RGBA
+@group(0) @binding(4) var<storage, read_write> stat: array<vec4<u32>, 42>;
+
+// the ball's 13-dipole field — IDENTICAL arithmetic to SHADER_KICK
+// (r² clamped at 0.01 nm², same accumulation). ALL UNITS ARE nm — in SI
+// meters r⁵ would drop below the smallest normal f32 within ~26 nm of
+// the ball (GPUs flush denormals to zero → inf/NaN). The trace state is
+// nm from the start; only the dipole positions are converted from
+// meters (s.x * 1e9), exactly as the kick does. In the SC state the 13
+// MIRROR dipoles below the sheet are appended: the equivalent-field
+// picture of the screening currents the force path computes locally —
+// the idealized Meissner boundary (B⊥ = 0 at the surface). Tracer only:
+// no image dipole ever acts on the ball.
+fn ballFieldB(p: vec3<f32>) -> vec3<f32> {
+  let ax = p.x; let ay = p.y; let az = p.z;   // [nm]
+  let mX = dip[2].w; let mY = dip[3].w; let mZ = dip[4].w;
+  var bx = 0.0; var by = 0.0; var bz = 0.0;
+  for (var d = 0u; d < 13u; d++) {
+    let s = dip[d];
+    let dx = ax - s.x * 1e9;
+    let dy = ay - s.y * 1e9;
+    let dz = az - s.z * 1e9;
+    let r2 = max(dx * dx + dy * dy + dz * dz, 0.01);   // clamp at 0.1 nm
+    let r = sqrt(r2);
+    let r3 = r2 * r;
+    let r5 = r3 * r2;
+    let md = (mX * dx + mY * dy + mZ * dz) / r5;
+    bx = bx + 3.0 * md * dx - mX / r3;
+    by = by + 3.0 * md * dy - mY / r3;
+    bz = bz + 3.0 * md * dz - mZ / r3;
+  }
+  // SC state: the mirror-image system — positions z-mirrored at the
+  // graphene surface, μ̂ with flipped z-component (same arithmetic as the
+  // CPU tracer's image system; the real-dipole loop above is untouched)
+  if (P.scOn > 0u) {
+    let mZi = -mZ;
+    for (var d = 0u; d < 13u; d++) {
+      let s = dip[d];
+      let dx = ax - s.x * 1e9;
+      let dy = ay - s.y * 1e9;
+      let dz = az - (2.0 * P.zSurf - s.z * 1e9);
+      let r2 = max(dx * dx + dy * dy + dz * dz, 0.01);
+      let r = sqrt(r2);
+      let r3 = r2 * r;
+      let r5 = r3 * r2;
+      let md = (mX * dx + mY * dy + mZi * dz) / r5;
+      bx = bx + 3.0 * md * dx - mX / r3;
+      by = by + 3.0 * md * dy - mY / r3;
+      bz = bz + 3.0 * md * dz - mZi / r3;
+    }
+  }
+  return vec3<f32>(bx, by, bz);
+}
+
+@compute @workgroup_size(1)
+fn trace(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let li = gid.x;
+  let count = P.count;
+  if (li >= count) { return; }
+  let C = dip[0].xyz * 1e9;   // ball center [nm]
+  let mu = vec3<f32>(dip[2].w, dip[3].w, dip[4].w);
+  // THE SEED ARRANGEMENT: two cone rings around the magnetic axis near
+  // the north pole (10° and 22° polar angle), azimuthally offset by
+  // half a step between the rings — line index → ring, azimuth
+  let n1 = (count + 1u) / 2u;
+  var k = li; var nL = n1; var alDeg = 10.0; var off = 0.0;
+  if (li >= n1) { k = li - n1; nL = count - n1; alDeg = 22.0; off = 0.5; }
+  // orthonormal frame ⊥ μ̂ (fallback when μ̂ ∥ ẑ)
+  var e1 = vec2<f32>(-mu.y, mu.x);
+  let e1l = length(e1);
+  if (e1l < 1e-6) { e1 = vec2<f32>(1.0, 0.0); } else { e1 = e1 / e1l; }
+  let e2 = vec3<f32>(-mu.z * e1.y, mu.z * e1.x, mu.x * e1.y - mu.y * e1.x);
+  let al = alDeg * 3.141592653589793 / 180.0;
+  let ph = (f32(k) / f32(nL) + off) * 6.283185307179586;
+  let seed = C + P.seedR * (cos(al) * mu + sin(al) * (cos(ph) * vec3<f32>(e1.x, e1.y, 0.0) + sin(ph) * e2));
+
+  let base2 = li * 1601u;   // this line's slot region (seg element = slot*2)
+  var p = seed;   // [nm]
+  var q = seed;
+  var sgn = 1.0;
+  {
+    // trace along B̂ where the field points outward from the seed,
+    // backward where it points inward (south-side seeds)
+    let b0 = ballFieldB(p);
+    if (dot(p - C, b0) < 0.0) { sgn = -1.0; }
+  }
+  var ns = 0u;
+  var closed = false;
+  var minZ = 1e30;   // [nm]
+  for (var s = 0; s < 1600; s++) {
+    let rc = length(p - C);   // [nm]
+    let b = sgn * ballFieldB(p);
+    let bl = length(b);
+    if (bl < 1e-12) { break; }   // field null (nm units) — the CPU tracer's 1e-14 guard
+    // finer adaptive steps: quarter of the distance to the ball, tighter
+    // clamp — better loop approximation and clean closure
+    let ds = clamp(rc * 0.15, 0.04, 0.8);   // [nm]
+    p = p + (b / bl) * ds;
+    minZ = min(minZ, p.z);
+    var o = (base2 + ns) * 2u;
+    seg[o] = vec4<f32>(q * 1e-9, 0.0);    // segment buffer stays SI meters
+    seg[o + 1u] = vec4<f32>(p * 1e-9, 0.0);   // (the render VP is in meters)
+    // NORTH–SOUTH SHADING: RED on the north-pole side, WHITE on the
+    // south-pole side; Z-TRANSPARENCY: opaque near the graphene, fading
+    // with altitude (same formulas as the CPU tracer, nm units)
+    let dpos = dot(p - C, mu) / max(rc, 1e-12);
+    let t = clamp(0.5 + 0.5 * dpos, 0.0, 1.0);
+    let br = 0.25 + 0.75 * min(1.0, pow(1.0 / max(rc, 0.3), 0.45));
+    let brW = 0.55 + 0.45 * br;
+    let zt = clamp(1.05 - (p.z - P.zSurf) * 0.025, 0.2, 1.0);
+    scol[base2 + ns] = vec4<f32>(brW + t * (0.95 * br - brW),
+                                 brW + t * (0.20 * br - brW),
+                                 brW + t * (0.15 * br - brW),
+                                 0.95 * zt);
+    ns++;
+    q = p;
+    if (s > 2 && rc < 0.40) { closed = true; break; }   // re-entered the ball
+    if (rc > 250.0 || p.z < -60.0 || p.z > 200.0) { break; }  // escaped
+  }
+  // CLOSE the loop: a straight segment through the ball from the end
+  // back to the seed (the internal field path S→N — dim red-violet)
+  if (closed) {
+    var o = (base2 + ns) * 2u;
+    seg[o] = vec4<f32>(q * 1e-9, 0.0);
+    seg[o + 1u] = vec4<f32>(seed * 1e-9, 0.0);
+    scol[base2 + ns] = vec4<f32>(0.62, 0.22, 0.42, 0.55);
+    ns++;
+  }
+  // kill-fill the unused region slots
+  for (var k2 = ns; k2 < 1601u; k2++) {
+    seg[(base2 + k2) * 2u] = vec4<f32>(0.0);
+    seg[(base2 + k2) * 2u + 1u] = vec4<f32>(0.0);
+    scol[base2 + k2] = vec4<f32>(0.0);
+  }
+  stat[li] = vec4<u32>(ns, select(0u, 1u, closed), bitcast<u32>(minZ), 0u);
+}
+`;
+
 // ---- reactive substrate: ball impacts + pulse heating + the Lorentz
 // current–field force exchange kick the carbon lattice ----
 const SHADER_KICK = /* wgsl */`
@@ -1999,7 +2157,8 @@ let pipeNorm, pipeFeF, pipeFe, pipeKick, pipePaddles, pipeFeBonds;
 let simBufA, simBufB, renBufA, renBufB, frameVB;
 let normBuf, normStage, normUB;
 let feBzBuf, feStage, feUB_A, feUB_B, feRenBuf, feVisBuf, kickUB, padUB, feBondPosBuf;
-let flUB, flUBSh, flSegBuf, flColBuf, pipeFL;
+let flUB, flUBSh, flSegBuf, flColBuf, pipeFL, flTrUB, flStatBuf, flStage, pipeFLTrace;
+const flTrU32 = new Uint32Array(4); const flTrF32 = new Float32Array(flTrU32.buffer);
 let lapBuf, lapBuf2, bendUB_A, bendUB_B, heatStage;
 let tavgUB, partBuf, toutBuf, pulseUB_A;
 const tavgU32 = new Uint32Array(8); const tavgF32 = new Float32Array(tavgU32.buffer);
@@ -2201,177 +2360,23 @@ function pongServe(dir) {
   }
 }
 
-// ---- 3D field lines: path integration of B̂ from the north pole ----
+// ---- 3D field lines: path integration of B̂ from the north pole, ON THE GPU ----
 // A bundle of integral curves seeded on cones around the +μ̂ axis of the
-// ball, integrated through the full 3D field of the 13 dipoles — plus, in
-// the superconducting state, their MIRROR IMAGES below the sheet (the
-// exact Meissner boundary: the bundle bends over the graphene instead of
-// crossing it) — from the north pole out and back into the south pole.
-// Far from the cluster the field collapses to the net dipole (multipole
-// corrections < 1 % beyond 3 nm), which keeps the tracer fast.
-const FL_MAX = 64000;   // up to 42 lines (12 vertices + 30 edge midpoints) × 1600 steps
+// ball, integrated through the 13-dipole field — with the IDENTICAL
+// arithmetic the bond→ball Lorentz exchange (SHADER_KICK) uses for
+// F = J × B — from the north pole out and back into the south pole. One
+// compute invocation per line; each line owns a FL_LINE_CAP slot region in
+// the shared segment/color buffers, unused slots are kill-filled
+// (zero-length segments rasterize to nothing in both render passes).
+// All tracer arithmetic is in nm (in SI meters r⁵ would underflow f32
+// within ~26 nm of the ball); only the segment buffer stays SI meters
+// for the shared view-projection render path.
+const FL_LINES = 42;        // up to 42 lines (12 vertices + 30 edge midpoints)
+const FL_LINE_CAP = 1601;   // per line: 1600 trace steps + 1 closure segment
+const FL_MAX = FL_LINES * FL_LINE_CAP;
 const FL_INFO = { ns: 0, minZ: 0, closed: 0, scOn: false };   // traced field-line diagnostics
-const flSegArr = new Float32Array(FL_MAX * 8);
-const flColArr = new Float32Array(FL_MAX * 4);
-let flSegs = 0, flFrame = 0;
-
-function feTraceFieldLines(muW, scOn, zSurf) {
-  let ns = 0;
-  let minZ = Infinity, closedN = 0;   // diagnostics (exposed via __gsim.flInfo)
-  const C0 = FE.pos[0], C1 = FE.pos[1], C2 = FE.pos[2];
-  const nd = scOn ? 26 : 13;
-  const dX = new Float64Array(nd), dY = new Float64Array(nd), dZ = new Float64Array(nd);
-  const mX = new Float64Array(nd), mY = new Float64Array(nd), mZ = new Float64Array(nd);
-  for (let i = 0; i < 13; i++) {
-    dX[i] = feDipArr[i * 4]; dY[i] = feDipArr[i * 4 + 1]; dZ[i] = feDipArr[i * 4 + 2];
-    mX[i] = muW[0]; mY[i] = muW[1]; mZ[i] = muW[2];
-  }
-  if (scOn) {
-    for (let i = 0; i < 13; i++) {
-      const j = 13 + i;
-      dX[j] = feDipArr[i * 4]; dY[j] = feDipArr[i * 4 + 1];
-      dZ[j] = 2 * zSurf - feDipArr[i * 4 + 2];
-      mX[j] = muW[0]; mY[j] = muW[1]; mZ[j] = -muW[2];
-    }
-  }
-  // ONE CLOSED LOOP PER SEED POINT — the shared tracer closure
-  const traceOne = (seedX, seedY, seedZ) => {
-    let px = seedX, py = seedY, pz = seedZ;
-    let qx = px, qy = py, qz = pz;
-    // trace along B̂ where the field points outward from the seed,
-    // backward where it points inward (south-side seeds)
-    var sgn = 1;
-    {
-      const bx0 = fdX(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      const by0 = fdY(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      const bz0 = fdZ(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      if ((px - C0) * bx0 + (py - C1) * by0 + (pz - C2) * bz0 < 0) { sgn = -1; }
-    }
-    let closed = false;
-    for (let s = 0; s < 1600; s++) {
-      const rCx = px - C0, rCy = py - C1, rCz = pz - C2;
-      const rc = Math.sqrt(rCx * rCx + rCy * rCy + rCz * rCz);
-      const bx = sgn * fdX(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      const by = sgn * fdY(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      const bz = sgn * fdZ(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd);
-      const bl = Math.sqrt(bx * bx + by * by + bz * bz);
-      if (bl < 1e-14) break;
-      // finer adaptive steps: quarter of the distance to the ball, tighter
-      // clamp — better loop approximation and clean closure
-      const ds = Math.max(0.04e-9, Math.min(0.8e-9, rc * 0.15));
-      px += bx / bl * ds; py += by / bl * ds; pz += bz / bl * ds;
-      if (pz < minZ) { minZ = pz; }
-      if (ns >= FL_MAX) break;
-      let o = ns * 8;
-      flSegArr[o] = qx; flSegArr[o + 1] = qy; flSegArr[o + 2] = qz; flSegArr[o + 3] = 0;
-      flSegArr[o + 4] = px; flSegArr[o + 5] = py; flSegArr[o + 6] = pz; flSegArr[o + 7] = 0;
-      // NORTH–SOUTH SHADING: RED on the north-pole side, WHITE on the
-      // south-pole side — the segment's polar position along the magnetic
-      // axis: cos θ = (p − C)·μ̂ / |p − C|. The loop glows red where it
-      // leaves the north pole, pales to white as it enters the south pole.
-      const dpos = ((px - C0) * muW[0] + (py - C1) * muW[1] + (pz - C2) * muW[2]) / Math.max(rc, 1e-12);
-      const t = Math.max(0, Math.min(1, 0.5 + 0.5 * dpos));
-      const br = 0.25 + 0.75 * Math.min(1, Math.pow(1e-9 / Math.max(rc, 0.3e-9), 0.45));
-      // the white end keeps a readable floor brightness (it would
-      // otherwise gray out under the proximity factor far from the ball)
-      const brW = 0.55 + 0.45 * br;
-      // Z-TRANSPARENCY: the lines are opaque near the graphene and fade
-      // with altitude — the Meissner-bent parts hugging the sheet stay
-      // strong, the arcs high above thin out (depth cue along Z)
-      const zt = Math.max(0.2, Math.min(1.0, 1.05 - (pz - zSurf) * 1e9 * 0.025));
-      o = ns * 4;
-      flColArr[o] = brW + t * (0.95 * br - brW);    // R: white (S) → red (N)
-      flColArr[o + 1] = brW + t * (0.20 * br - brW); // G: white (S) → red (N)
-      flColArr[o + 2] = brW + t * (0.15 * br - brW); // B: white (S) → red (N)
-      flColArr[o + 3] = 0.95 * zt;
-      ns++;
-      qx = px; qy = py; qz = pz;
-      if (s > 2 && rc < 0.40e-9) { closed = true; break; }   // re-entered the ball
-      if (rc > 250e-9 || pz < -60e-9 || pz > 200e-9) break;  // escaped
-    }
-    // CLOSE the loop: a straight segment through the ball from the end
-    // back to the seed (the internal field path S→N — dim red-violet)
-    if (closed && ns < FL_MAX) {
-      let o = ns * 8;
-      flSegArr[o] = qx; flSegArr[o + 1] = qy; flSegArr[o + 2] = qz; flSegArr[o + 3] = 0;
-      flSegArr[o + 4] = seedX; flSegArr[o + 5] = seedY; flSegArr[o + 6] = seedZ; flSegArr[o + 7] = 0;
-      const o2 = ns * 4;
-      flColArr[o2] = 0.62; flColArr[o2 + 1] = 0.22; flColArr[o2 + 2] = 0.42; flColArr[o2 + 3] = 0.55;
-      ns++;
-      closedN++;
-    }
-  };
-  // THE SEED ARRANGEMENT: two cone rings around the magnetic axis near
-  // the north pole (10° and 22° polar angle), azimuthally offset by
-  // half a step between the rings — the FL count slider sets the total
-  // number of lines (split evenly), the FL radius slider the seed
-  // distance = the loop size.
-  const seedR = parseFloat(document.getElementById('s-flr').value) * 1e-9;
-  const count = Math.max(2, parseInt(document.getElementById('s-fln').value, 10));
-  {
-    // orthonormal frame ⊥ μ̂ (fallback when μ̂ ∥ ẑ)
-    let e1x = -muW[1], e1y = muW[0];
-    let e1l = Math.hypot(e1x, e1y);
-    if (e1l < 1e-6) { e1x = 1; e1y = 0; e1l = 1; }
-    e1x /= e1l; e1y /= e1l;
-    const e2x = -muW[2] * e1y;
-    const e2y = muW[2] * e1x;
-    const e2z = muW[0] * e1y - muW[1] * e1x;
-    const rings = [[10, Math.ceil(count / 2), 0.0], [22, Math.floor(count / 2), 0.5]];
-    for (const [alDeg, nL, off] of rings) {
-      if (nL <= 0) { continue; }
-      const al = alDeg * Math.PI / 180;
-      const ca = Math.cos(al), sa = Math.sin(al);
-      for (let k = 0; k < nL; k++) {
-        const ph = (k / nL + off) * 2 * Math.PI;
-        const cph = Math.cos(ph), sph = Math.sin(ph);
-        traceOne(C0 + seedR * (ca * muW[0] + sa * (cph * e1x + sph * e2x)),
-                  C1 + seedR * (ca * muW[1] + sa * (cph * e1y + sph * e2y)),
-                  C2 + seedR * (ca * muW[2] + sa * (sph * e2z)));
-      }
-    }
-  }
-  FL_INFO.ns = ns; FL_INFO.minZ = minZ; FL_INFO.closed = closedN; FL_INFO.scOn = scOn;
-  return ns;
-}
-
-// field direction helpers: the FULL dipole sum (all 13 cluster atoms +
-// the 13 SC mirror images when active) — no far-field shortcut, so the
-// lines feel the image system everywhere and bend over the
-// superconducting sheet (Meissner repulsion)
-function fdX(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd) {
-  var bx = 0;
-  for (let d = 0; d < nd; d++) {
-    const dx = px - dX[d], dy = py - dY[d], dz = pz - dZ[d];
-    const r2 = Math.max(dx * dx + dy * dy + dz * dz, 1e-22);
-    const r = Math.sqrt(r2), r3 = r2 * r, r5 = r3 * r2;
-    const md = mX[d] * dx + mY[d] * dy + mZ[d] * dz;
-    bx += 3 * md * dx / r5 - mX[d] / r3;
-  }
-  return bx;
-}
-function fdY(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd) {
-  var by = 0;
-  for (let d = 0; d < nd; d++) {
-    const dx = px - dX[d], dy = py - dY[d], dz = pz - dZ[d];
-    const r2 = Math.max(dx * dx + dy * dy + dz * dz, 1e-22);
-    const r = Math.sqrt(r2), r3 = r2 * r, r5 = r3 * r2;
-    const md = mX[d] * dx + mY[d] * dy + mZ[d] * dz;
-    by += 3 * md * dy / r5 - mY[d] / r3;
-  }
-  return by;
-}
-function fdZ(px, py, pz, C0, C1, C2, dX, dY, dZ, mX, mY, mZ, nd) {
-  var bz = 0;
-  for (let d = 0; d < nd; d++) {
-    const dx = px - dX[d], dy = py - dY[d], dz = pz - dZ[d];
-    const r2 = Math.max(dx * dx + dy * dy + dz * dz, 1e-22);
-    const r = Math.sqrt(r2), r3 = r2 * r, r5 = r3 * r2;
-    const md = mX[d] * dx + mY[d] * dy + mZ[d] * dz;
-    bz += 3 * md * dz / r5 - mZ[d] / r3;
-  }
-  return bz;
-}
+const flRead = { pending: false };
+let flSegs = 0, flFrame = 0, flCount = 0, flSeedR = 0, flDirty = false;
 
 // elastic collision of an (x, y, vx, vy) point against the carbon lattice
 // of the outermost layer(s) — returns corrected values
@@ -2483,6 +2488,8 @@ function makePipelines() {
   });
   pipeKick = device.createComputePipeline({ layout: 'auto',
     compute: { module: device.createShaderModule({ code: SHADER_KICK }), entryPoint: 'kick' } });
+  pipeFLTrace = device.createComputePipeline({ layout: 'auto',
+    compute: { module: device.createShaderModule({ code: SHADER_FLTRACE }), entryPoint: 'trace' } });
   pipePaddles = device.createRenderPipeline({
     layout: 'auto',
     vertex: { module: device.createShaderModule({ code: SHADER_PADDLES }), entryPoint: 'vsPaddles' },
@@ -2846,6 +2853,13 @@ function buildLattice(K_, R_) {
       { binding: 0, resource: { buffer: flUBSh } },
       { binding: 1, resource: { buffer: flSegBuf } },
       { binding: 2, resource: { buffer: flColBuf } },
+    ]}),
+    flTrace: device.createBindGroup({ layout: pipeFLTrace.getBindGroupLayout(0), entries: [
+      { binding: 0, resource: { buffer: flTrUB } },
+      { binding: 1, resource: { buffer: feDipBuf } },
+      { binding: 2, resource: { buffer: flSegBuf } },
+      { binding: 3, resource: { buffer: flColBuf } },
+      { binding: 4, resource: { buffer: flStatBuf } },
     ]}),
     emArrows: device.createBindGroup({ layout: pipeEMArrows.getBindGroupLayout(0), entries: [
       { binding: 0, resource: { buffer: emRenBuf } },
@@ -4107,19 +4121,40 @@ function frame() {
     device.queue.writeBuffer(feDipBuf, 0, feDipArr);
   }
 
-  // ---- 3D field lines: path integration of B̂ from the north pole ----
-  // (retraced every other frame; in the SC state the mirror-image system
-  // bends the bundle over the sheet — the exact Meissner boundary)
+  // ---- 3D field lines: traced ON THE GPU, one invocation per line ----
+  // The field is the IDENTICAL arithmetic the bond→ball Lorentz exchange
+  // (SHADER_KICK) uses for F = J × B; in the SC state the tracer adds the
+  // 13 mirror dipoles below the sheet — the equivalent-field picture of
+  // the screening currents the force path computes locally (tracer only).
+  // (Retraced every other frame; the draw needs no readback — every slot
+  // is written each retrace.)
   if (FE.on && ui.fl.checked) {
-    if (flFrame++ % 2 === 0) {
-      flSegs = feTraceFieldLines([muWx, muWy, muWz], scOn, layer2On ? Z0 : 0);
-      if (flSegs > 0) {
-        device.queue.writeBuffer(flSegBuf, 0, flSegArr.subarray(0, flSegs * 8));
-        device.queue.writeBuffer(flColBuf, 0, flColArr.subarray(0, flSegs * 4));
-      }
+    const cnt = Math.min(FL_LINES, Math.max(2, parseInt(document.getElementById('s-fln').value, 10)));
+    const sr = parseFloat(document.getElementById('s-flr').value);   // [nm]
+    if (cnt !== flCount || sr !== flSeedR) { flDirty = true; }
+    flCount = cnt; flSeedR = sr;
+    flTrF32[0] = (layer2On ? Z0 : 0) * 1e9;   // graphene surface z [nm]
+    flTrF32[1] = flSeedR;                      // seed radius = loop size [nm]
+    flTrU32[2] = flCount;
+    flTrU32[3] = scOn ? 1 : 0;           // SC: mirror-image dipoles (Meissner boundary)
+    device.queue.writeBuffer(flTrUB, 0, flTrF32);
+    FL_INFO.scOn = scOn;
+    if (flFrame++ % 2 === 0 || flDirty) {
+      flDirty = false;
+      const cp = enc.beginComputePass();
+      cp.setPipeline(pipeFLTrace);
+      cp.setBindGroup(0, bgs.flTrace);
+      cp.dispatchWorkgroups(flCount);
+      cp.end();
+    }
+    flSegs = flCount * FL_LINE_CAP;      // instance count for the two draw calls
+    if (!flRead.pending && (flFrame & 31) === 5) {
+      flRead.pending = true;
+      enc.copyBufferToBuffer(flStatBuf, 0, flStage, 0, FL_LINES * 16);
     }
   } else {
     flSegs = 0;
+    flDirty = true;
   }
 
   const rp = enc.beginRenderPass({
@@ -4279,6 +4314,25 @@ function frame() {
       feStage.unmap();
       feRead.pending = false;
     }).catch(() => { feRead.pending = false; });
+  }
+
+  // field-line tracer stats → FL_INFO (async readback)
+  if (flRead.pending) {
+    flStage.mapAsync(GPUMapMode.READ).then(() => {
+      const v = new Uint32Array(flStage.getMappedRange());
+      const f = new Float32Array(v.buffer);
+      let ns = 0, closed = 0, minZ = Infinity;
+      for (let i = 0; i < flCount; i++) {
+        ns += v[i * 4];
+        closed += v[i * 4 + 1];
+        minZ = Math.min(minZ, f[i * 4 + 2]);   // [nm]
+      }
+      FL_INFO.ns = ns;
+      FL_INFO.closed = closed;
+      FL_INFO.minZ = minZ === Infinity ? 0 : minZ * 1e-9;   // → [m]
+      flStage.unmap();
+      flRead.pending = false;
+    }).catch(() => { flRead.pending = false; });
   }
 
   // thermal-grid readback (center cell) — the local sheet temperature
@@ -4662,6 +4716,9 @@ new ResizeObserver(resize).observe(canvas);
     flUBSh = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     flSegBuf = device.createBuffer({ size: FL_MAX * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     flColBuf = device.createBuffer({ size: FL_MAX * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    flTrUB = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    flStatBuf = device.createBuffer({ size: FL_LINES * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    flStage = device.createBuffer({ size: FL_LINES * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     feDipBuf = device.createBuffer({ size: 208, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     kickUB = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     padUB = device.createBuffer({ size: 160, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
