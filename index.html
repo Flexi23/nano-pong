@@ -3215,8 +3215,8 @@ function fitView() {
   const hd = Math.hypot(halfW, halfH);
   cam.dist = Math.max(3e-9, hd / Math.tan(FOV/2) * 1.18);
   cam.target = [0, 0, 0];
-  cam.yaw = 0; cam.pitch = 0.72;   // yaw 0: the sheet lies axis-aligned on screen
-  updateCameraBasis();
+  cam.yaw = Math.PI / 2; cam.pitch = 0.72;   // yaw 90°: the long sheet axis (x) lies
+  updateCameraBasis();                      // horizontal on screen — landscape view
 }
 
 // mouse ray ∩ plane z = 0
