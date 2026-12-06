@@ -121,18 +121,19 @@ angles). The stats panel shows the exact live total.
   heat source for the superconductivity transition: fire pulses to push
   the sheet past T_c = 2 K, then watch the bath cool it back through the
   transition.
-- **Shading (two selects — atoms and bonds are colored INDEPENDENTLY,
-  both default: temperature):** the sheet is painted by its own
-  measurement — every atom by its kinetic temperature (bonds by their
-  endpoint mean): deep blue = cold (below T_c, superconducting), cyan
-  at T_c, green → yellow → red as it heats (pulse hot spots glow red and
-  fade as the cryostat cools them). The atom shading also offers the
-  mechanical **displacement** (inferno) and the **π-density** glow; the
-  bond shading the **strain** (blue/red = compressed/stretched) and the
-  **bond currents** — and BOTH offer the **rainbow (B)**: the
-  orientation of the magnetic field of the bond currents (the smoothed
-  current density J; B_dir = J × ẑ) as a hue wheel, brightness by |J| —
-  the field the π electrons generate, not the ball's dipole. Both
+- **Shading (two selects — atoms and bonds are colored INDEPENDENTLY, atoms
+  default: temperature, bonds default: rainbow):** both selects offer the
+  SAME seven modes. **Temperature** paints every atom by its kinetic
+  temperature (bonds by their endpoint mean): deep blue = cold (below T_c,
+  superconducting), cyan at T_c, green → yellow → red as it heats (pulse
+  hot spots glow red and fade as the cryostat cools them). **Displacement**
+  is the mechanical inferno map (distance from the rest site), **strain**
+  the blue/red bond-stretch view (compressed/stretched), **density (π)**
+  the |ψ|² charge glow of the tight-binding electrons, **currents** the
+  red/blue bond-current direction on top of the hue wheel, and **rainbow
+  (B)** the orientation of the magnetic field of the bond currents (the
+  smoothed current density J; B_dir = J × ẑ) as a hue wheel, brightness by
+  |J| — the field the π electrons generate, not the ball's dipole. Both
   selects also have **off** — the visibility of atoms and bonds lives
   right there (the lattice is otherwise always rendered).
 - **Continuous anti-Stokes cooling** (the *Cool power* slider): the

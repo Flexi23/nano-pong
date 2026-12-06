@@ -190,13 +190,16 @@
     <option value="temp" selected>temperature</option>
     <option value="disp">displacement</option>
     <option value="density">density (π)</option>
+    <option value="strain">strain</option>
+    <option value="currents">currents</option>
     <option value="rainbow">rainbow (B)</option>
     <option value="off">off</option>
   </select></div>
   <div class="row"><label for="sel-shade-b">Bond shading</label><select id="sel-shade-b">
-    <option value="temp" selected>temperature</option>
-    <option value="strain">strain</option>
+    <option value="temp">temperature</option>
+    <option value="disp">displacement</option>
     <option value="density">density (π)</option>
+    <option value="strain">strain</option>
     <option value="currents">currents</option>
     <option value="rainbow" selected>rainbow (B)</option>
     <option value="off">off</option>
@@ -1867,7 +1870,7 @@ struct RenderParams {
   frameCol: vec4<f32>,
   electronGain: f32, electronsOn: f32, trimB: f32, bondCurrent: f32,
   zebraBands: f32, bondB: f32, atomTemp: f32, atomElec: f32,
-  atomRainbow: f32, bcCellH: f32, bcH: f32, feMu: f32,
+  atomRainbow: f32, atomStrain: f32, atomCurrent: f32, bondDisp: f32,
   muX: f32, muY: f32, muZ: f32, isoDens: f32,
 };
 @group(0) @binding(0) var<uniform> RP: RenderParams;
@@ -1898,6 +1901,7 @@ fn vsAtoms(@builtin(vertex_index) vi: u32, @builtin(instance_index) id: u32) -> 
   let r = id / perRow;
   let rem = id % perRow;
   let k = rem / 2u;
+  let sub = rem % 2u;
   let pc = u32(RP.pinColsF);
   let pr = u32(RP.pinRowsF);
   var pinned = k < pc || k + pc >= u32(RP.Kf) || r < pr || r + pr >= u32(RP.Rf);
@@ -1908,12 +1912,40 @@ fn vsAtoms(@builtin(vertex_index) vi: u32, @builtin(instance_index) id: u32) -> 
 
   var col = inferno(disp);
   if (pinned) { col = vec3<f32>(0.63, 0.67, 0.74); }
-  // π-electron density glow — only when the ATOM shading selects it
-  // (separate from the bond shading)
-  if (RP.atomElec > 0.0) {
+  // the horizontal dimer partner (bond owner is the sublattice-0 atom)
+  let jh = select(id + 1u, id - 1u, sub == 1u);
+  // STRAIN: the mean stretch of the atom's (up to) 3 honeycomb bonds —
+  // the same blue/red palette as the bond shading
+  if (RP.atomStrain > 0.5 && !pinned) {
+    var ssum = length(p - atoms[jh].xyz) - RP.bondLen;
+    var nb = 1.0;
+    let kd = k + (r % 2u) - select(0u, 1u, sub == 0u);
+    if (kd < u32(RP.Kf)) {
+      let subN = 1u - sub;
+      if (r > 0u) {
+        ssum += length(p - atoms[((r - 1u) * u32(RP.Kf) + kd) * 2u + subN].xyz) - RP.bondLen;
+        nb += 1.0;
+      }
+      if (r + 1u < u32(RP.Rf)) {
+        ssum += length(p - atoms[((r + 1u) * u32(RP.Kf) + kd) * 2u + subN].xyz) - RP.bondLen;
+        nb += 1.0;
+      }
+    }
+    let st = clamp(ssum / nb / RP.bondLen / RP.stretchScale, -1.0, 1.0);
+    if (st < 0.0) {
+      col = mix(vec3<f32>(0.55, 0.57, 0.62), vec3<f32>(0.25, 0.55, 1.0), -st);
+    } else {
+      col = mix(vec3<f32>(0.55, 0.57, 0.62), vec3<f32>(1.0, 0.30, 0.12), st);
+    }
+  }
+  // π-DENSITY: a standalone shading of |ψ|² with the same soft-saturation
+  // curve as the bond density (it used to be a broken additive glow on top
+  // of the displacement inferno — now it is its own mode)
+  if (RP.atomElec > 0.5 && !pinned) {
     let pw = psi[id];
     let rho = (pw.x * pw.x + pw.y * pw.y) * RP.electronGain;
-    col = col + vec3<f32>(1.0, 0.92, 0.75) * min(rho, 2.5);
+    let tt = rho / (1.0 + 0.55 * rho);
+    col = mix(vec3<f32>(0.35, 0.37, 0.42), inferno(tt), clamp(rho * 1.1, 0.0, 1.0));
   }
   // TEMPERATURE COLORS (the atoms' own shading flag): the per-atom
   // kinetic thermometer paints every atom by its local temperature
@@ -1921,12 +1953,13 @@ fn vsAtoms(@builtin(vertex_index) vi: u32, @builtin(instance_index) id: u32) -> 
   if (RP.atomTemp > 0.5 && !pinned) {
     col = tempRamp(Tatom[id]);
   }
-  // RAINBOW (B): the ORIENTATION of the magnetic field of the bond
+  // RAINBOW (B) / CURRENTS: the ORIENTATION of the magnetic field of the bond
   // currents at this atom — the per-atom smoothed current density J;
   // the field above the sheet circulates as B_dir = J × ẑ. Hue wheel by
   // the field direction, brightness by |J| (the currents the π
-  // electrons generate — NOT the ball's dipole field).
-  if (RP.atomRainbow > 0.5 && !pinned) {
+  // electrons generate — NOT the ball's dipole field). The currents view
+  // adds the red/blue bond-current direction overlay on top.
+  if ((RP.atomRainbow > 0.5 || RP.atomCurrent > 0.5) && !pinned) {
     let J = Jbuf[id];
     let bCx = J.y;
     let bCy = -J.x;
@@ -1949,6 +1982,20 @@ fn vsAtoms(@builtin(vertex_index) vi: u32, @builtin(instance_index) id: u32) -> 
     }
     let cbalpha = clamp(pow(jmag * 4.0, 0.45), 0.0, 1.0);
     col = mix(vec3<f32>(0.25, 0.27, 0.32), ccol, cbalpha);
+    // CURRENT component overlay (the "currents" shading): the dimer bond
+    // current j_ij ∝ Im(conj(ψ₀)·ψ₁) in the canonical sublattice-0 →
+    // sublattice-1 direction — red along the flow, blue against, mixed
+    // with strength |j| (the same overlay the bond shading carries)
+    if (RP.atomCurrent > 0.5) {
+      let i0 = select(id, jh, sub == 1u);
+      let i1 = select(jh, id, sub == 1u);
+      let w0 = psi[i0];
+      let w1 = psi[i1];
+      let cur = w0.x * w1.y - w0.y * w1.x;
+      let tC = clamp(abs(cur) * 4.0, 0.0, 0.85);
+      let ccolC = select(vec3<f32>(0.2, 0.55, 1.0), vec3<f32>(1.0, 0.35, 0.15), cur >= 0.0);
+      col = mix(col, ccolC, tC);
+    }
   }
 
   let cx = f32(vi & 1u) * 2.0 - 1.0;
@@ -1975,8 +2022,8 @@ struct RenderParams {
   pinRowsF: f32, rotCos: f32, rotSin: f32, layerZ: f32,
   frameCol: vec4<f32>,
   electronGain: f32, electronsOn: f32, trimB: f32, bondCurrent: f32,
-  zebraBands: f32, bondB: f32, bcGW: f32, bcGM: f32,
-  bcCellW: f32, bcCellH: f32, bcH: f32, feMu: f32,
+  zebraBands: f32, bondB: f32, atomTemp: f32, atomElec: f32,
+  atomRainbow: f32, atomStrain: f32, atomCurrent: f32, bondDisp: f32,
   muX: f32, muY: f32, muZ: f32, isoDens: f32,
 };
 @group(0) @binding(0) var<uniform> RP: RenderParams;
@@ -1994,12 +2041,14 @@ fn vsBonds(@builtin(vertex_index) vi: u32, @builtin(instance_index) bi: u32) -> 
   let j = bondIds[bi * 2u + 1u];
   let pi = atoms[i].xyz;
   let pj = atoms[j].xyz;
+  // rest sites of both endpoints (needed for layer-B window trimming AND
+  // the displacement shading)
+  var ri = latticePos(i, RP.Kf, RP.Rf, RP.bondLen);
+  ri = vec3<f32>(RP.rotCos * ri.x - RP.rotSin * ri.y, RP.rotSin * ri.x + RP.rotCos * ri.y, RP.layerZ);
+  var rj = latticePos(j, RP.Kf, RP.Rf, RP.bondLen);
+  rj = vec3<f32>(RP.rotCos * rj.x - RP.rotSin * rj.y, RP.rotSin * rj.x + RP.rotCos * rj.y, RP.layerZ);
   // layer B: trim bonds to the shared frame window (both endpoints must lie inside)
   if (RP.trimB > 0.5) {
-    var ri = latticePos(i, RP.Kf, RP.Rf, RP.bondLen);
-    ri = vec3<f32>(RP.rotCos * ri.x - RP.rotSin * ri.y, RP.rotSin * ri.x + RP.rotCos * ri.y, 0.0);
-    var rj = latticePos(j, RP.Kf, RP.Rf, RP.bondLen);
-    rj = vec3<f32>(RP.rotCos * rj.x - RP.rotSin * rj.y, RP.rotSin * rj.x + RP.rotCos * rj.y, 0.0);
     if (abs(ri.x) > RP.halfW || abs(ri.y) > RP.halfH ||
         abs(rj.x) > RP.halfW || abs(rj.y) > RP.halfH) {
       var out: VOut;
@@ -2051,6 +2100,12 @@ fn vsBonds(@builtin(vertex_index) vi: u32, @builtin(instance_index) bi: u32) -> 
       let ccolC = select(vec3<f32>(0.2, 0.55, 1.0), vec3<f32>(1.0, 0.35, 0.15), cur2 >= 0.0);
       col = mix(col, ccolC, tC);
     }
+  } else if (RP.bondDisp > 0.5) {
+    // DISPLACEMENT: the endpoint-mean distance from the rest sites, the
+    // same inferno map the atom shading uses
+    let di = length(pi - ri);
+    let dj = length(pj - rj);
+    col = inferno((di + dj) * 0.5 / RP.dispScale);
   } else if (RP.electronsOn > 0.5) {
     // electrons active: the bond itself carries the π-electron state
     let wi = psi[i];
@@ -3676,13 +3731,17 @@ function frame() {
   // own select (it takes precedence in the bonds shader).
   const shadeB = ui.shadeB.value;
   const shadeA = ui.shadeA.value;
-  renF32A[49] = (ui.elec.checked && shadeB !== 'strain') ? 1.0 : 0.0;   // bonds' π-electron rendering
+  renF32A[49] = (ui.elec.checked && (shadeB === 'density' || shadeB === 'currents')) ? 1.0 : 0.0;   // bonds' π-electron rendering
   renF32A[50] = 0.0;                                        // trim flag: layer A never trimmed
   renF32A[51] = (shadeB === 'currents' && ui.elec.checked) ? 1.0 : 0.0;  // bond current view
   renF32A[52] = shadeB === 'temp' ? 1.0 : 0;                 // bonds' temperature colors
+  renF32A[53] = shadeB === 'rainbow' ? 1.0 : 0.0;            // bonds' B-field rainbow
   renF32A[54] = shadeA === 'temp' ? 1.0 : 0;                 // atoms' temperature colors
-  renF32A[55] = (shadeA === 'density' && ui.elec.checked) ? 1.0 : 0;    // atoms' π-density glow
-  renF32A[56] = shadeA === 'rainbow' ? 1.0 : 0;               // atoms' B-field rainbow
+  renF32A[55] = (shadeA === 'density' && ui.elec.checked) ? 1.0 : 0;    // atoms' π-density shading
+  renF32A[56] = shadeA === 'rainbow' ? 1.0 : 0;              // atoms' B-field rainbow
+  renF32A[57] = shadeA === 'strain' ? 1.0 : 0;              // atoms' strain colors
+  renF32A[58] = (shadeA === 'currents' && ui.elec.checked) ? 1.0 : 0;   // atoms' current view
+  renF32A[59] = shadeB === 'disp' ? 1.0 : 0;                // bonds' displacement colors
   const feTilt = parseFloat(ui.fetilt.value) * Math.PI / 180;
   const tempK = parseFloat(ui.temp.value);
   // magic-angle superconductivity: the twist physics is C₃-periodic
