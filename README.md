@@ -80,7 +80,11 @@ large twist angles). The stats panel shows the exact live total.
   force calculation.
 - Harmonic bond springs, k = 260 N/m (matching a 2D modulus of ≈ 340 N/m,
   i.e. E ≈ 1 TPa), semi-implicit Euler integration, dt = 1.5 fs
-  (stability limit ≈ 10 fs).
+  (stability limit ≈ 10 fs). The position update is **Jacobi**
+  (double-buffered): forces are computed from the frozen snapshot of the
+  substep start, so Newton's third law holds exactly at every substep —
+  the in-place Gauss–Seidel update this replaces raced the neighbour
+  reads and self-heated a shear mode (see CHANGELOG 1.1.0).
 - **True bending rigidity (Kirchhoff plate):** the out-of-plane force is
   the **bilaplacian** F = −D·∇⁴w, computed from a per-atom Laplacian
   pre-pass — the flexural phonons get the real **quadratic dispersion
@@ -97,14 +101,15 @@ large twist angles). The stats panel shows the exact live total.
   (noise amplitude ↔ per-substep damping ↔ substep count); the feedback
   trims the gain once per readback so the *measured* temperature settles
   exactly at the slider — like a real cryostat's controller, this
-  absorbs any systematic heat load. And there IS one: the asynchronous
-  neighbor reads in the force pass (a GPU-wide Gauss–Seidel race on the
-  position buffer) inject a small amount of numerical energy each
-  substep. At low damping that floor sits above the setpoint — hence
-  **Damping defaults to 60** (the cryostat coupling): strong enough that
-  the controller holds the setpoint exactly, with headroom both ways.
-  The Damping slider IS the cooling power: pulse hot spots drain
-  through it at 2γ per substep.
+  absorbs any systematic heat load. The historical load — the numerical
+  energy the asynchronous (Gauss–Seidel-racy) neighbour reads in the
+  force pass used to inject each substep — is **gone since 1.1.0**: the
+  position update is Jacobi (double-buffered), forces are computed from
+  a frozen per-substep snapshot and Newton's third law holds exactly at
+  every substep. That race used to pump the soft shear branch into a
+  runaway hot line (100+ K in an 8-row band while the bath sat at 1 K —
+  full story in the [CHANGELOG](CHANGELOG.md)). The Damping slider IS
+  the cooling power: pulse hot spots drain through it at 2γ per substep.
 - **EM pulses heat the lattice:** the femtosecond pulse is absorbed by
   the π electrons, which thermalize with the lattice (electron–phonon
   coupling). A Gaussian radial velocity impulse lands at the pulse focus
@@ -569,6 +574,8 @@ travel per frame — positions never leave the GPU.
 
 - `index.html` — everything (HTML, CSS, WGSL shaders, JS)
 - `preview.png` — the screenshot above
+- `CHANGELOG.md` — release notes; includes the full write-up of the
+  hot-line numerics defect fixed in 1.1.0
 
 ## Credits
 
