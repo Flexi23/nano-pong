@@ -15,7 +15,7 @@ prerequisite the whole game principle stands on.
 
 The ball is a 13-atom iron cluster (Fe₁₃). Below T_c the superconducting
 sheet carries it on a cushion of Meissner screening currents: it settles
-~7–8 nm above the graphene in a zero-impact equilibrium, and a cooling
+~7–9 nm above the graphene in a zero-impact equilibrium, and a cooling
 sheet catches a falling ball instead of letting it crash through. Fire EM
 pulses to push the lattice past T_c and the cushion collapses — the ball
 drops onto the carbon, and its impacts keep the sheet hot — until the
@@ -31,13 +31,14 @@ frame; only the lattices are rotated against each other, the second layer
 generated oversized and clamped at the window so the frame stays covered
 at every angle.
 
-Underneath runs the full machine, physically simulated: ~1,000,000 carbon
-mass points in spring-bonded honeycomb lattices across both layers, π
-electrons evolving via tight-binding over a silent Fermi sea,
-superconductivity decided per atom by the local kinetic temperature, and
-the magnetic Fe₁₃ ball that rolls, tumbles and levitates on the reactive
-substrate. Everything lives in one file: open `index.html` in a
-WebGPU-capable browser (Chrome/Edge 113+, current Firefox).
+Underneath runs the full machine, physically simulated: ≈ 700,000 carbon
+mass points (over a million spring bonds) in honeycomb lattices across
+both layers, π electrons evolving via tight-binding over a silent Fermi
+sea, superconductivity decided per bond by the local kinetic
+temperature, and the magnetic Fe₁₃ ball that rolls, tumbles and
+levitates on the reactive substrate. Everything lives in one file: open
+`index.html` in a WebGPU-capable browser (Chrome/Edge 113+, current
+Firefox).
 
 ## Pong mode
 
@@ -56,22 +57,23 @@ onto the carbon — the twist angle decides whether there is a cushion at
 all (see *Superconductivity*). Scoring: crossing the goal line serves
 toward the conceding side; a minimum rally speed is maintained.
 
-## Scale — what the atom budget amounts to
+## Scale — what the bond budget amounts to
 
 | Quantity | Value |
 |---|---|
 | C–C bond length | 0.142 nm |
 | Lattice constant | 0.246 nm |
 | Areal density | 38.2 atoms/nm² |
-| **Size selector** | the TOTAL budget (both layers) |
-| Atoms (default) | 1,000,000 total (layer A: 500k + layer B: ~500k) |
-| Bonds | ≈ 1.5 × atoms |
-| Sheet size | **≈ 120 nm × 100 nm** (per layer, at the default) |
+| **Size selector** | the BOND budget (both layers together) |
+| Bonds (default) | 1,040,466 — hence the "1,000,000" label |
+| Atoms (default) | 695,216 total (layer A: 336k, layer B: 359k incl. frame oversize) |
+| Sheet size | **≈ 119 nm × 74 nm** (layer A; B slightly larger, trimmed to the window) |
 
-The size selector names the total atom budget across the bilayer:
-layer A gets half, layer B is sized geometrically to cover the frame
-window at the current twist angle (roughly the other half — more at
-large twist angles). The stats panel shows the exact live total.
+The size selector's number is close to the **bond count** the bilayer
+carries at that setting (≈ 1.5 × the atoms): layer A gets the budget's
+half, layer B is sized geometrically to cover the frame window at the
+current twist angle (roughly the other half — more at large twist
+angles). The stats panel shows the exact live total.
 
 ## Physics model
 
@@ -352,7 +354,7 @@ compute invocation per line, retraced every other frame) through the
 axis** near
 the north pole (10° and 22° polar angle), azimuthally offset by half a
 step between the rings, the FL count slider setting the total number
-of lines (default 14 = 7+7). All seeds sit
+of lines (default 15 = 8+7). All seeds sit
 at the **FL radius** (1–8 nm, the seed distance = the loop size). Each
 line follows B̂ with a fine adaptive step (the 13-dipole sum with the
 **identical arithmetic as the bond→ball Lorentz exchange F = J × B**,
@@ -544,7 +546,8 @@ tunneling is not modeled. Electron time step: 0.15 fs (θ = t·dt/ℏ ≈ 0.62).
 
 ## Controls
 
-- **Size (total)** — rebuild the bilayer at 100k … 2M atoms (both layers)
+- **Size (bonds)** — rebuild the bilayer at 250k … 2M bonds (both layers;
+  ≈ 175k … 1.4M atoms — the bond budget is what the GPU pays for)
 - **Twist angle** — second-layer rotation, 0° … 120° (1.1° = magic angle)
 - **Time scale / Damping / Bending / Temp** — physics parameters; the
   cryostat holds the measured lattice temperature at the setpoint
