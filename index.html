@@ -2345,16 +2345,15 @@ const FE_EPS = 0.08e-9;      // gradient stencil
 function feCap() { return PONG.on ? 0.9e-9 : 3e-10; }
 
 function feRespawn() {
-  // spawn AT the levitation equilibrium height, standing on its needle:
-  // μ̂ vertical (the unstable orientation of the image system — the
-  // slightest perturbation knocks it over). With SC on (the default),
-  // the ball floats immediately; without it, it falls to the sheet.
+  // spawn AT the levitation equilibrium height, needle HORIZONTAL: the
+  // identity orientation maps body-y (μ̂ at the tilt slider's 90° default)
+  // onto world +y — the settled compass orientation, no standing-on-the-
+  // needle transient, and the cage rests on a bottom edge. With SC on
+  // (the default) the ball floats immediately; without it, it falls.
   FE.pos = [0, 0, (layer2On ? Z0 : 0) + 10e-9];
   FE.vel = [0, 0, 0];
   FE.maxF = 0;
-  // needle vertical: rotate the body 90° about x (tilt slider 90° → μ̂_world = ẑ)
-  const q = Math.SQRT1_2;
-  FE.q = [q, q, 0, 0]; FE.w = [0, 0, 0]; FE.muSign = 1; FE.kickJ = 0; FE.tSpike = 0;
+  FE.q = [1, 0, 0, 0]; FE.w = [0, 0, 0]; FE.muSign = 1; FE.kickJ = 0; FE.tSpike = 0;
   for (let i = 0; i < FE_N - 1; i++) {
     FE.sat[i * 3] = FE_LAYOUT[i + 1][0];
     FE.sat[i * 3 + 1] = FE_LAYOUT[i + 1][1];
@@ -3216,7 +3215,7 @@ function fitView() {
   const hd = Math.hypot(halfW, halfH);
   cam.dist = Math.max(3e-9, hd / Math.tan(FOV/2) * 1.18);
   cam.target = [0, 0, 0];
-  cam.yaw = -0.6; cam.pitch = 0.72;
+  cam.yaw = 0; cam.pitch = 0.72;   // yaw 0: the sheet lies axis-aligned on screen
   updateCameraBasis();
 }
 
@@ -4383,14 +4382,17 @@ function frame() {
       const v = new Uint32Array(flStage.getMappedRange());
       const f = new Float32Array(v.buffer);
       let ns = 0, closed = 0, minZ = Infinity;
+      const lines = [];
       for (let i = 0; i < flCount; i++) {
         ns += v[i * 4];
         closed += v[i * 4 + 1];
         minZ = Math.min(minZ, f[i * 4 + 2]);   // [nm]
+        lines.push({ ns: v[i * 4], closed: v[i * 4 + 1], minZ: +f[i * 4 + 2].toFixed(1) });
       }
       FL_INFO.ns = ns;
       FL_INFO.closed = closed;
       FL_INFO.minZ = minZ === Infinity ? 0 : minZ * 1e-9;   // → [m]
+      FL_INFO.lines = lines;
       flStage.unmap();
       flRead.pending = false;
     }).catch(() => { flRead.pending = false; });
