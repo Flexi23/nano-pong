@@ -3212,11 +3212,16 @@ function mat4Persp(aspect) {
 
 function fitView() {
   updateCameraBasis();
+  // the user's hand-set camera, reconstructed from their live view (corner
+  // reprojection, ~1.7 px): near bird's-eye (pitch 78.6°) from the default
+  // azimuth, zoomed to 203 nm — target slightly below the sheet plane.
+  // The zoom scales with the sheet diagonal so rebuilds keep the framing.
   const hd = Math.hypot(halfW, halfH);
-  cam.dist = Math.max(3e-9, hd / Math.tan(FOV/2) * 1.18);
-  cam.target = [0, 0, 0];
-  cam.yaw = Math.PI / 2; cam.pitch = 0.72;   // yaw 90°: the long sheet axis (x) lies
-  updateCameraBasis();                      // horizontal on screen — landscape view
+  const hdRef = Math.hypot((3 * 280 - 0.5) * D / 2, (599 * SQ3H * D) / 2);
+  cam.dist = Math.max(3e-9, 203.3e-9 * (hd / hdRef));
+  cam.target = [-0.1e-9, -2.4e-9, -11.9e-9];
+  cam.yaw = 1.5686; cam.pitch = 1.3726;
+  updateCameraBasis();
 }
 
 // mouse ray ∩ plane z = 0
