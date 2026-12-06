@@ -22,6 +22,10 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
+  body { display: flex; }
+  /* the stage fills the space LEFT of the panel — the camera centers on the
+     canvas, so the simulation sits centered in the visible region */
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
   #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 
   .glass {
@@ -42,8 +46,9 @@
   #stats h1 { font-size: 13px; font-weight: 600; color: #e8eef7; letter-spacing: .3px; margin-bottom: 4px; }
 
   #panel {
-    position: absolute; top: 12px; right: 12px; width: 288px; max-height: calc(100% - 24px);
-    overflow-y: auto; padding: 12px 14px 16px; user-select: none; scrollbar-width: thin;
+    position: relative; margin: 12px 12px 12px 0; align-self: stretch;
+    width: max-content; max-width: min(620px, calc(100vw - 80px));
+    overflow-y: auto; overflow-x: hidden; padding: 12px 14px 16px; user-select: none; scrollbar-width: thin;
   }
   #panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-dim);
     margin: 14px 0 7px; font-weight: 600; border-bottom: 1px solid rgba(120,140,170,.12); padding-bottom: 3px; }
@@ -53,7 +58,7 @@
   .row label { flex: 0 0 108px; font-size: 12px; color: var(--text); }
   .row output { flex: 0 0 56px; text-align: right; font-size: 11px; color: var(--accent);
     font-variant-numeric: tabular-nums; }
-  .row input[type=range] { flex: 1; accent-color: var(--accent); height: 18px; }
+  .row input[type=range] { flex: 1 1 160px; min-width: 0; accent-color: var(--accent); height: 18px; }
   .row select { flex: 1; background: #10141e; color: var(--text); border: 1px solid var(--panel-border);
     border-radius: 6px; padding: 4px 6px; font-size: 12px; }
   .row select { flex: 1; background: #131a26; color: var(--text); border: 1px solid var(--panel-border);
@@ -71,7 +76,7 @@
   .chk { display: flex; align-items: center; gap: 8px; margin: 5px 0; font-size: 12px; cursor: pointer; }
   .chk input { accent-color: var(--accent); width: 15px; height: 15px; }
 
-  #info { font-size: 11.5px; line-height: 1.5; color: var(--text-dim); }
+  #info { font-size: 11.5px; line-height: 1.5; color: var(--text-dim); max-width: 400px; }
   #info b { color: var(--text); }
   #info .val { color: var(--accent-warm); }
 
@@ -96,6 +101,7 @@
 </style>
 </head>
 <body>
+<div id="stage">
 <canvas id="c"></canvas>
 
 <div id="stats" class="glass">
@@ -106,6 +112,10 @@
   <div><span class="dim">‖ψ‖² A / B</span> <b id="st-norm">–</b></div>
   <div><span class="dim">Pong</span> <b id="st-pong">—</b></div>
   <div><b id="st-fps">–</b> <span class="dim">fps ·</span> <b id="st-ms">–</b> <span class="dim">ms/frame</span></div>
+</div>
+
+<div id="scalebar"><div id="sb-line"></div><span id="sb-label">– nm</span></div>
+<div id="hint">left click = tool · right drag = rotate · middle drag = pan · wheel = zoom · space = pause</div>
 </div>
 
 <div id="panel" class="glass">
@@ -205,9 +215,11 @@
     <b>Honeycomb lattice</b> (armchair orientation), C–C bond length
     <span class="val">d = 0.142 nm</span>, lattice constant 0.246 nm.
     Areal density <span class="val">38.2 atoms/nm²</span>.<br><br>
-    <b>1,000,000 atoms</b> ⇒ area ≈ 26,200 nm², i.e. a patch of about
-    <span class="val">170 nm × 154 nm</span> — smaller than the wavelength of
-    visible light. A human hair (~80 µm) is roughly <b>500× wider</b>.<br><br>
+    <b>695,216 atoms</b> at the default (the 1M-bond budget; the selector
+    names the bond count, atoms ≈ 2⁄3 of it) ⇒ the layer-A patch is
+    <span class="val">119 nm × 74 nm</span> (8,783 nm²) — smaller than
+    the wavelength of visible light. A human hair (~80 µm) is roughly
+    <b>670× wider</b>.<br><br>
     <b>Bilayer:</b> the second honeycomb layer is always present — both
     layers are clamped to the same frame, only the lattices are twisted
     against each other (layer 2 is generated oversized so its atoms reach
@@ -219,9 +231,9 @@
     <b>Bond colors:</b> without electrons — <b>mechanical strain</b>
     (blue = compressed, red = stretched vs. the 0.142 nm rest length — not
     heat; thermal agitation is the "Temp" slider). With electrons on —
-    π density (inferno, zebra-bandable); with "Bond currents" — tight-binding
-    currents j<sub>ij</sub>. Currents render independently of "Show bonds":
-    switching bonds off isolates the current view.<br><br>
+    π density (inferno, zebra-bandable); with "currents" — tight-binding
+    currents j<sub>ij</sub>. Each shading select has an "off" option:
+    switching the bonds off isolates the current view.<br><br>
     <b>π electrons:</b> one p<sub>z</sub> amplitude per atom per layer, evolved
     with a tight-binding model (hopping t = 2.7 eV) via an exactly unitary
     Trotter scheme on the three bond-color classes. Hopping follows the live
@@ -257,23 +269,22 @@
     magnetization — all atoms are aligned dipoles μ̂ ("Fe μ tilt N" tilts μ̂
     from +z toward north and colors the atoms by μ̂). The bond currents
     generate B<sub>z</sub> above the lattice (Biot–Savart), and the ball's
-    13 dipole fields are superimposed: with "B-field view" on, its rainbow
-    footprint is visible on the lattice. F = μ_z∇B<sub>z</sub> pulls the ball
+    13 dipole fields are superimposed: with the "rainbow (B)" shading on,
+    its rainbow footprint is visible on the lattice. F = μ_z∇B<sub>z</sub> pulls the ball
     toward current maxima and τ = μ̂ × B∥ turns it like a compass;
     it bounces off the carbon lattice, the surface and the frame walls
     ("Fe force" = coupling, "Fe μ" = dipole strength).
     Spring constant 260 N/m (≙ E ≈ 1 TPa), atomic mass 12 u,
-    semi-implicit Euler integration, Δt = 1.5 fs.
+    semi-implicit Euler integration (Jacobi, double-buffered positions),
+    Δt = 1.5 fs.
     <br><br>
     <span class="dim">Gravity is Earth's 9.81 m/s² as a fixed constant,
     expressed in the ball's virtual slow-motion clock. Thermal phonon
-    noise scales with the Temp slider. Bending uses a membrane
-    approximation.</span>
+    noise scales with the Temp slider. Bending uses the true Kirchhoff
+    plate bilaplacian (ω ∝ k²).</span>
   </div>
 </div>
 
-<div id="scalebar"><div id="sb-line"></div><span id="sb-label">– nm</span></div>
-<div id="hint">left click = tool · right drag = rotate · middle drag = pan · wheel = zoom · space = pause</div>
 <div id="err"><div class="box glass">
   <h2>WebGPU not available</h2>
   This simulation requires a browser with <b>WebGPU</b> (e.g. Chrome/Edge 113+
