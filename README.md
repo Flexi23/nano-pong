@@ -216,7 +216,10 @@ the phase drive becomes a rotating azimuthal gate cos(ℓφ−ωt). With the
 Coulomb self-repulsion — long-lived, rotating soliton-like charge rings.
 One-click presets: **Ring** (self-trapped soliton), **Vortex** (spinning,
 drive-pumped) and **Skyrmion** (ℓ + k — a ring that travels with the band
-group velocity while its phase texture rotates). The radius slider goes
+group velocity while its phase texture rotates). On load, **one skyrmion
+pulse fires at the sheet center** — the traveling ring crosses the
+bilayer from the very first frames, and its plasmon tweezer takes the
+levitating ball for a ride. The radius slider goes
 down to 0.4 nm — the ring radius is R = σ√|ℓ| (shown live at the slider);
 the physical floor is R ≈ 1 nm, where the azimuthal wavelength 2πR/ℓ is
 only ~7 bonds. Density colors use a soft saturation curve with adaptive

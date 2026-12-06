@@ -140,7 +140,7 @@
   <div class="row"><label for="s-temp">Temp</label><input type="range" id="s-temp" min="1" max="9" step="0.25" value="1"><output id="o-temp">1 K</output></div>
   <div class="row"><label for="s-coolp" title="Continuous anti-Stokes (Doppler) laser cooling — LOGARITHMIC over 4 decades: 100 = max, ~80 = the gentle default, toward 1 = vanishingly weak, 0 = off. The displayed value is the actual thermal drain per frame (the bath coupling via the Damping slider comes on top)">Cool power</label><input type="range" id="s-coolp" min="0" max="100" step="1" value="12"><output id="o-coolp">0.0039%/f</output></div>
   <div class="row"><label for="s-inter">Interlayer</label><input type="range" id="s-inter" min="0" max="3" step="0.1" value="1"><output id="o-inter">1.0</output></div>
-  <div class="row"><label for="s-coul">Coulomb</label><input type="range" id="s-coul" min="0" max="200" step="1" value="50"><output id="o-coul">50</output></div>
+  <div class="row"><label for="s-coul">Coulomb</label><input type="range" id="s-coul" min="0" max="200" step="1" value="120"><output id="o-coul">120</output></div>
 
   <h2>Tool</h2>
   <div class="tools">
@@ -4791,6 +4791,13 @@ new ResizeObserver(resize).observe(canvas);
     rdUB = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     makePipelines();
     buildLattice(...PRESETS[parseInt(ui.size.value, 10)]);
+    // INITIALIZE with a skyrmion pulse: the traveling charge ring crosses
+    // the sheet from the very first frames — and with the ball sitting at
+    // the launch point, the full startup showcase plays out: the plasmon
+    // tweezer grabs the cluster, the pulse absorption demagnetizes it
+    // transiently, and the electron–phonon heat pushes the sheet past T_c
+    // until the cryostat works it back through the transition.
+    applyPulsePreset(PULSE_PRESETS.skyrm);
     requestAnimationFrame(frame);
   } catch (e) {
     fail(String(e && e.message || e));
