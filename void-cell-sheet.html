@@ -5,17 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>void-cell-sheet — spheroidal dual foam voids of a twisted graphene bilayer</title>
 <!--
-  VOID-CELL-SHEET  ·  the Void Cell Method, probe 0
+  VOID-CELL-SHEET  ·  dual-foam voids of a twisted graphene bilayer
   ══════════════════════════════════════════════════════════════════════
-  Concept (from the 03-12-2026 thread with @grok):
-
-    "the void cell method: using geodesic dome support structures of the
-     dual lattice spheroids, for correlated currents simulation, instead
-     of per atom bond."   — @Flexi23
-    "Void cell method lands cleanly on the dual foam. […] Catalan solids
-     as the disco-ball cells are a sharp call — face-transitive facets
-     will catch the lattice symmetry while the topological zeros stay
-     locked at the vertices."   — @grok
+  Concept:
+    Using geodesic dome / Catalan-solid support structures of the dual
+    lattice spheroids for correlated flux simulation on a twisted bilayer,
+    instead of per-atom bonds.
 
   This file inverts nano-pong's data model. There, the honeycomb ATOMS are
   the primary lattice and everything (bond currents, Peierls phases,
@@ -79,7 +74,7 @@
   #hud .sub { color: #6d7f96; font-size: 10px; margin-bottom: 6px; }
   #hud .rows { white-space: pre; font-size: 10.5px; color: #aebfd2; }
   #hud .rows b { color: #e8f2ff; font-weight: 600; }
-  #panel { bottom: 12px; left: 12px; max-width: 252px; }
+  #panel { bottom: 12px; left: 12px; max-width: 256px; max-height: calc(100vh - 240px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a3d5c transparent; }
   #panel label { display: block; margin: 5px 0 1px 0; color: #8fa7c2; font-size: 10px; letter-spacing: 1px; }
   #panel .row { display: flex; gap: 6px; align-items: center; margin: 2px 0; flex-wrap: wrap; }
   #panel select, #panel button {
@@ -116,15 +111,31 @@
 
 <div id="hud" class="panel">
   <h1>VOID-CELL-SHEET</h1>
-  <div class="sub">spheroidal dual-foam voids · twisted bilayer · Void Cell Method (probe 0)</div>
+  <div class="sub">spheroidal dual-foam voids · twisted bilayer</div>
   <div class="rows" id="stats">building…</div>
 </div>
 
 <div id="panel" class="panel">
   <label>TOOL</label>
   <div class="seg" id="toolseg">
-    <button id="tool-orbit" class="on">orbit</button><button id="tool-push">push</button>
+    <button id="tool-orbit" class="on">orbit</button><button id="tool-push">push</button><button id="tool-laser">laser</button>
   </div>
+  <label>FS LASER — femtosecond pulse</label>
+  <div class="row">
+    <button id="lp-ring" style="flex:1" title="ℓ=3, Γ-resonant — breathing soliton ring">Ring</button>
+    <button id="lp-vortex" style="flex:1" title="ℓ=6 — spinning OAM vortex">Vortex</button>
+    <button id="lp-skyrm" style="flex:1" title="ℓ=2, |k|=3/nm — traveling skyrmion">Skyrmion</button>
+  </div>
+  <div class="row">
+    <button id="b-fspulse" style="flex:1" title="Fire femtosecond laser pulse (F)">FS pulse (F)</button>
+    <button id="b-coolpulse" style="flex:1" title="Anti-Stokes red-detuned laser cooling flash (C)">Cool (C)</button>
+    <button id="b-autopulse" title="Periodic femtosecond pulse train">Auto</button>
+  </div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">spot σ</span><input type="range" id="lrad" min="0.5" max="12" step="0.1" value="3.5"><span class="val" id="lradval">3.5 nm</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">fluence</span><input type="range" id="lamp" min="5" max="100" step="1" value="50"><span class="val" id="lampval">50</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">OAM ℓ</span><input type="range" id="loam" min="-6" max="6" step="1" value="2"><span class="val" id="loamval">+2</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">|k|</span><input type="range" id="lkmag" min="0" max="6" step="0.1" value="2.5"><span class="val" id="lkmagval">2.5 /nm</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">dir</span><input type="range" id="lkdir" min="0" max="360" step="5" value="0"><span class="val" id="lkdirval">0° · 7.9eV</span></div>
   <label>TWIST — magic 1.1°</label>
   <div class="row"><input type="range" id="twist" min="0" max="120" step="0.05" value="1.1"><span class="val" id="twistval">1.10°</span></div>
   <label>TEMP — cryostat 0–10 K</label>
@@ -134,7 +145,7 @@
     <button data-n="96">96</button><button data-n="160" class="on">160</button><button data-n="224">224</button>
   </div>
   <label>VOID SHADING</label>
-  <div class="row"><select id="shade">
+  <div class="row"><select id="shade" style="flex:1">
     <option value="0" selected>moiré registry (inter)</option>
     <option value="1">z height</option>
     <option value="2">void area (intra)</option>
@@ -142,7 +153,30 @@
     <option value="4">thickness / gap</option>
     <option value="5">spectrum |a_m|</option>
     <option value="6">dim structure</option>
+    <option value="7">magnetic axis (N↔S)</option>
+    <option value="8">flux |J| (kinetic)</option>
   </select></div>
+  <div class="row">
+    <span style="color:#8fa7c2;font-size:10px">surface</span>
+    <select id="surfshade" style="flex:1">
+      <option value="0" selected>mirror + bonds</option>
+      <option value="1">magnetic dipole</option>
+      <option value="2">metallic satin</option>
+      <option value="3">matte / clay</option>
+      <option value="4">glass / crystal</option>
+      <option value="5">iridescent foam</option>
+      <option value="6">cel / toon</option>
+    </select>
+  </div>
+  <div class="row">
+    <label class="chk" title="Display magnetic principal axis as a North–South color gradient across each void (M)"><input type="checkbox" id="maggrad"> mag axis (M)</label>
+    <select id="magpal" style="flex:1" title="Magnetic principal axis color gradient palette">
+      <option value="0" selected>N↔S electric</option>
+      <option value="1">plasma swirl</option>
+      <option value="2">aurora gold–violet</option>
+      <option value="3">spectral prism</option>
+    </select>
+  </div>
   <label>CELL — deltoidal hexecontahedron (60 kites)</label>
   <div class="row">
     <div class="seg" id="styleseg">
@@ -162,6 +196,7 @@
   </div>
   <div class="row">
     <label class="chk"><input type="checkbox" id="vneedles" checked> flux needles (N)</label>
+    <label class="chk"><input type="checkbox" id="vtrails" checked> tip trails (T)</label>
   </div>
   <label>VIEW</label>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">z ×</span><input type="range" id="zzx" min="1" max="8" step="0.1" value="3"><span class="val" id="zzxval">3.0</span></div>
@@ -171,7 +206,7 @@
 
 <div id="plots" class="panel">
   <label>PAIR DISTRIBUTION g(r) — <select id="rdftype" style="font-size:9px">
-    <option value="0" selected>A voids</option><option value="1">B voids</option><option value="2">inter voids</option>
+    <option value="0" selected>A voids (3D)</option><option value="1">B voids (3D)</option><option value="2">inter (AA-weighted)</option><option value="3">A ↔ B cross</option>
   </select></label>
   <canvas id="rdfc" width="252" height="110"></canvas>
   <label>DISTRIBUTION — <select id="histtype" style="font-size:9px">
@@ -186,7 +221,7 @@
   <div class="rows" id="probestats"></div>
 </div>
 
-<div id="hint">drag orbit · wheel zoom · right-drag pan · click void = probe · Space pause · R reset · 1–7 shading · I/A/B void types · N flux needles</div>
+<div id="hint">drag orbit · wheel zoom · right-drag pan · click void = probe · L laser · F fs-pulse · C cool · M mag-axis · S surface · 1–9 shading · I/A/B voids · N needles · T trails · Space pause · R reset</div>
 <div id="err"></div>
 
 <script>
@@ -309,6 +344,7 @@ var CORE = (function () {
     var facets = [];                                 // pos+normal soup
     var i, f, k;
     if (subdiv === 0) {
+      var faceNormals = [], faceD0 = 0;
       for (i = 0; i < faces.length; i++) {
         f = faces[i];
         for (k = 0; k < f.length; k++) addEdge(f[k], f[(k + 1) % f.length]);
@@ -320,16 +356,38 @@ var CORE = (function () {
         }
         var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
         var N = [nx / nl, ny / nl, nz / nl];
+        faceNormals.push(N);
+        faceD0 += vdot(verts[f[0]], N);
+        // Exact perpendicular inward distances from every vertex to the 4 kite edges
+        var eP = [], eIn = [];
+        for (k = 0; k < f.length; k++) {
+          var ep0 = verts[f[k]], ep1 = verts[f[(k + 1) % f.length]];
+          eP.push(ep0);
+          eIn.push(vcross(N, vnorm(vsub(ep1, ep0))));
+        }
+        function edgeD4(pt) {
+          var out = [1, 1, 1, 1];
+          for (var ek = 0; ek < f.length && ek < 4; ek++) {
+            out[ek] = Math.max(0, vdot(vsub(pt, eP[ek]), eIn[ek]));
+          }
+          return out;
+        }
         for (k = 1; k < f.length - 1; k++) {
           var a = verts[f[0]], b = verts[f[k]], c = verts[f[k + 1]];
-          facets.push(a[0], a[1], a[2], N[0], N[1], N[2], b[0], b[1], b[2], N[0], N[1], N[2], c[0], c[1], c[2], N[0], N[1], N[2]);
+          var ea = edgeD4(a), eb = edgeD4(b), ec = edgeD4(c);
+          facets.push(
+            a[0], a[1], a[2], N[0], N[1], N[2], ea[0], ea[1], ea[2], ea[3],
+            b[0], b[1], b[2], N[0], N[1], N[2], eb[0], eb[1], eb[2], eb[3],
+            c[0], c[1], c[2], N[0], N[1], N[2], ec[0], ec[1], ec[2], ec[3]
+          );
         }
       }
+      faceD0 /= Math.max(1, faces.length);
       var wpos = new Float32Array(verts.length * 3);
       verts.forEach(function (p, vi) { wpos[vi * 3] = p[0]; wpos[vi * 3 + 1] = p[1]; wpos[vi * 3 + 2] = p[2]; });
       var widx = new Uint16Array(edgeList.length * 2);
       edgeList.forEach(function (e, ei) { widx[ei * 2] = e[0]; widx[ei * 2 + 1] = e[1]; });
-      return { wirePos: wpos, wireIdx: widx, facetSoup: new Float32Array(facets), glintPos: wpos };
+      return { wirePos: wpos, wireIdx: widx, facetSoup: new Float32Array(facets), glintPos: wpos, faceNormals: faceNormals, faceD0: faceD0 };
     }
     // geodesic subdivision
     var vmap = {}, pv = [];
@@ -362,9 +420,9 @@ var CORE = (function () {
       addEdge(t0, t1); addEdge(t1, t2); addEdge(t2, t0);
       var pa = pv[t0], pb = pv[t1], pc = pv[t2];
       var Nn = vnorm(vcross(vsub(pb, pa), vsub(pc, pa)));
-      facets.push(pa[0], pa[1], pa[2], Nn[0], Nn[1], Nn[2],
-                  pb[0], pb[1], pb[2], Nn[0], Nn[1], Nn[2],
-                  pc[0], pc[1], pc[2], Nn[0], Nn[1], Nn[2]);
+      facets.push(pa[0], pa[1], pa[2], Nn[0], Nn[1], Nn[2], 1, 1, 1, 1,
+                  pb[0], pb[1], pb[2], Nn[0], Nn[1], Nn[2], 1, 1, 1, 1,
+                  pc[0], pc[1], pc[2], Nn[0], Nn[1], Nn[2], 1, 1, 1, 1);
     }
     var wpos2 = new Float32Array(pv.length * 3);
     pv.forEach(function (p, vi) { wpos2[vi * 3] = p[0]; wpos2[vi * 3 + 1] = p[1]; wpos2[vi * 3 + 2] = p[2]; });
@@ -652,6 +710,9 @@ var CORE = (function () {
     var freeCount = 0;
     for (i = 0; i < N; i++) if (!pinned[i]) freeCount++;
 
+    var voidQuat = new Float32Array(4 * (Nav + Nav + Nbv));
+    for (var qi = 0; qi < Nav + Nav + Nbv; qi++) voidQuat[4 * qi + 3] = 1;
+
     return {
       nvx: nvx, nvy: nvy, N: N, NA: NA_total, NB: NB_total, NAx: NAx, NAy: NAy,
       NBx: NBx, NBy: NBy, n_lo: n_lo, m_lo: m_lo, n_hi: n_hi, m_hi: m_hi,
@@ -659,7 +720,8 @@ var CORE = (function () {
       Nav: Nav, Nbv: Nbv, Niv: Nav, voidAtomsA: voidAtomsA, voidAtomsB: voidAtomsB, interNbr: interNbr,
       bvoidNM: bvoidNMA, bvoidMap: bvoidMap,
       bondsA: new Uint32Array(bondsA), bondsB: new Uint32Array(bondsB),
-      twist: twistDeg, theta: th, wcx: wcx, wcy: wcy,
+      twist: twistDeg, theta: th, wcx: wcx, wcy: wcy, px0: px0, py0: py0,
+      c0: c0, e1: e1, e2: e2, det: det,
       winMinX: minX, winMaxX: maxX, winMinY: minY, winMaxY: maxY, winArea: winArea,
       freeCount: freeCount,
       statIntra: new Float32Array(12 * (Nav + Nbv)),   // area,aspect,rz, a0..a3 (cplx), cz
@@ -669,7 +731,8 @@ var CORE = (function () {
       fluxIntra: new Float32Array(3 * (Nav + Nbv)),   // smoothed flux (mean surrounding-atom velocity)
       fluxInter: new Float32Array(3 * Nav),           // smoothed flux (B atom vs A-void center)
       instA: new Float32Array(14 * Nav), instI: new Float32Array(14 * Nav), instB: new Float32Array(14 * Nbv),
-      Tmeas: 300, Tset: 300, push: null, frame: 0, agg: null
+      voidQuat: voidQuat,
+      Tmeas: 300, Tset: 300, push: null, pulses: [], pulseCount: 0, frame: 0, agg: null
     };
   }
 
@@ -738,11 +801,136 @@ var CORE = (function () {
       }
       sim.push = null;
     }
+    if (sim.pulses && sim.pulses.length > 0) {
+      for (var pi = sim.pulses.length - 1; pi >= 0; pi--) {
+        var lp = sim.pulses[pi];
+        lp.t += lp.dtFs;
+        lp.age++;
+        var dtP = (lp.t - lp.t0) / lp.tau;
+        var envT = Math.exp(-0.5 * dtP * dtP);
+        if (envT > 0.008) {
+          if (lp.kind === 'cool') {
+            var inv2c = 1 / (2 * lp.sigma * lp.sigma);
+            var ck = lp.coolK * envT * 0.45;
+            for (i = 0; i < N; i++) {
+              if (pinned[i]) continue;
+              gi = 3 * i;
+              var cdx = pos[gi] - lp.x, cdy = pos[gi + 1] - lp.y;
+              var cg = Math.exp(-(cdx * cdx + cdy * cdy) * inv2c);
+              var dc = Math.max(0.05, 1 - ck * cg);
+              vel[gi] *= dc; vel[gi + 1] *= dc; vel[gi + 2] *= dc;
+            }
+          } else {
+            var cxL = lp.x + lp.vgx * lp.t, cyL = lp.y + lp.vgy * lp.t;
+            var rCut = 3.6 * lp.sigma, rCut2 = rCut * rCut;
+            var inv2s = 1 / (2 * lp.sigma * lp.sigma);
+            var oamAbs = Math.min(Math.abs(lp.oam), 3);
+            var oamSign = lp.oam === 0 ? 0 : lp.oam / 3.0;
+            var phT = lp.omega * (lp.t - lp.t0) * 0.14;
+            for (i = 0; i < N; i++) {
+              if (pinned[i]) continue;
+              gi = 3 * i;
+              var lx = pos[gi] - cxL, ly = pos[gi + 1] - cyL;
+              var r2 = lx * lx + ly * ly;
+              if (r2 > rCut2) continue;
+              var gL = Math.exp(-r2 * inv2s);
+              var rl = Math.sqrt(r2) + 1e-6;
+              var rn = rl / lp.sigma;
+              var rxL = lx / rl, ryL = ly / rl;
+              var txL = -ryL, tyL = rxL;
+              var phiL = Math.atan2(ly, lx);
+              var envR = lp.oam === 0 ? gL : Math.min(1.6, Math.pow(rn, oamAbs) * 1.15) * gL;
+              var osc = Math.cos(lp.kx * lx + lp.ky * ly + lp.oam * phiL - phT);
+              var isB = i >= sim.NA;
+              var wL = lp.amp * envT * (isB ? 1.0 : 0.72);
+              var vRad = wL * gL * Math.min(rn, 2.0) * (0.42 + 0.30 * osc);
+              var vTan = lp.oam !== 0 ? wL * envR * oamSign * 0.55 : 0;
+              var vKx = wL * envR * lp.khatx * 0.36 * (0.5 + 0.5 * osc);
+              var vKy = wL * envR * lp.khaty * 0.36 * (0.5 + 0.5 * osc);
+              var vZ = wL * envR * ((isB ? -0.38 : -0.22) + 0.85 * osc);
+              var dvx = vRad * rxL + vTan * txL + vKx;
+              var dvy = vRad * ryL + vTan * tyL + vKy;
+              var dvz = vZ;
+              if (dvx > 0.45) dvx = 0.45; else if (dvx < -0.45) dvx = -0.45;
+              if (dvy > 0.45) dvy = 0.45; else if (dvy < -0.45) dvy = -0.45;
+              if (dvz > 0.45) dvz = 0.45; else if (dvz < -0.45) dvz = -0.45;
+              vel[gi] += dvx; vel[gi + 1] += dvy; vel[gi + 2] += dvz;
+            }
+          }
+        }
+        if (lp.age >= lp.maxAge) sim.pulses.splice(pi, 1);
+      }
+    }
     for (i = 0; i < N; i++) { if (pinned[i]) continue; v2sum += vel[3 * i] * vel[3 * i] + vel[3 * i + 1] * vel[3 * i + 1] + vel[3 * i + 2] * vel[3 * i + 2]; v2n++; }
     if (v2n > 0) sim.Tmeas = 300 * (v2sum / v2n) / (3 * P.theta0 * P.tcal);   // tcal: symplectic-Euler mode-energy inflation, calibrated
   }
 
   function applyPush(sim, x, y, r, amp, dz) { sim.push = { x: x, y: y, r: r, amp: amp, dz: dz }; }
+
+  // ── femtosecond laser pulses (nano-pong compatible) ──────────────────
+  var T0_EV = 2.7, HBAR_FS = 0.6582119569;
+  function bandEnergyEv(kxNm, kyNm) {
+    var d = D_NM;
+    var re = Math.cos(kxNm * d) + 2 * Math.cos(kxNm * d * 0.5) * Math.cos(kyNm * SQ3 * 0.5 * d);
+    var im = Math.sin(kxNm * d) - 2 * Math.sin(kxNm * d * 0.5) * Math.cos(kyNm * SQ3 * 0.5 * d);
+    return T0_EV * Math.sqrt(re * re + im * im);
+  }
+  function groupVelNmFs(kxNm, kyNm) {
+    var h = 0.01;
+    var gx = (bandEnergyEv(kxNm + h, kyNm) - bandEnergyEv(kxNm - h, kyNm)) / (2 * h);
+    var gy = (bandEnergyEv(kxNm, kyNm + h) - bandEnergyEv(kxNm, kyNm - h)) / (2 * h);
+    return [gx / HBAR_FS, gy / HBAR_FS];
+  }
+  function fireLaser(sim, opt) {
+    opt = opt || {};
+    var x = opt.x !== undefined ? opt.x : sim.wcx;
+    var y = opt.y !== undefined ? opt.y : sim.wcy;
+    var sigmaNm = Math.max(0.4, opt.sigmaNm !== undefined ? opt.sigmaNm : 3.5);
+    var fluence = Math.max(0, opt.fluence !== undefined ? opt.fluence : 50);
+    var oam = opt.oam !== undefined ? opt.oam : 0;
+    var kmag = opt.kmag !== undefined ? opt.kmag : 0;          // [1/nm]
+    var dir = (opt.kdirDeg !== undefined ? opt.kdirDeg : 0) * Math.PI / 180;
+    // Near Γ band edge group velocity opposes k, so orient k opposite to travel dir
+    var kxNm = -kmag * Math.cos(dir), kyNm = -kmag * Math.sin(dir);
+    var eEv = bandEnergyEv(kxNm, kyNm);
+    var omega = eEv / HBAR_FS;                                  // [rad/fs]
+    var vg = groupVelNmFs(kxNm, kyNm);                          // [nm/fs]
+    var vgxD = (vg[0] / D_NM) * 0.65, vgyD = (vg[1] / D_NM) * 0.65;
+    var khatx = kmag > 1e-4 ? Math.cos(dir) : 0;
+    var khaty = kmag > 1e-4 ? Math.sin(dir) : 0;
+    if (sim.pulses.length >= 12) sim.pulses.shift();
+    sim.pulses.push({
+      kind: 'excite',
+      x: x, y: y,
+      sigma: sigmaNm / D_NM,
+      amp: 0.22 * (fluence / 50),
+      oam: oam,
+      kx: kxNm * D_NM, ky: kyNm * D_NM,
+      khatx: khatx, khaty: khaty,
+      omega: omega, eEv: eEv,
+      t: 0, t0: 2.2, tau: 1.15, dtFs: 0.35,
+      vgx: vgxD, vgy: vgyD,
+      age: 0, maxAge: 32
+    });
+    sim.pulseCount++;
+  }
+  function fireCoolPulse(sim, opt) {
+    opt = opt || {};
+    var x = opt.x !== undefined ? opt.x : sim.wcx;
+    var y = opt.y !== undefined ? opt.y : sim.wcy;
+    var span = Math.max(sim.winMaxX - sim.winMinX, sim.winMaxY - sim.winMinY);
+    if (sim.pulses.length >= 12) sim.pulses.shift();
+    sim.pulses.push({
+      kind: 'cool',
+      x: x, y: y,
+      sigma: span * 2.0,
+      coolK: opt.coolK !== undefined ? opt.coolK : 0.55,
+      t: 0, t0: 1.0, tau: 0.85, dtFs: 0.45,
+      vgx: 0, vgy: 0, oam: 0, omega: 0,
+      age: 0, maxAge: 24
+    });
+    sim.pulseCount++;
+  }
 
   // ── void passes ──────────────────────────────────────────────────────
   // returns per-frame aggregates used by HUD/histograms/colormaps
@@ -856,6 +1044,12 @@ var CORE = (function () {
             ca = 0.85;
             break;
           }
+          case 7: cr = 0.55; cg = 0.58; cb = 0.65; ca = 0.92; break;
+          case 8: {
+            var jM = Math.sqrt(fluxIntra[flO] * fluxIntra[flO] + fluxIntra[flO + 1] * fluxIntra[flO + 1] + fluxIntra[flO + 2] * fluxIntra[flO + 2]);
+            var jNorm = Math.min(1, jM / Math.max(opt.jRef || 0.01, 0.006));
+            cc = colFill(A_INF, jNorm); cr = cc[0]; cg = cc[1]; cb = cc[2]; ca = 0.9; break;
+          }
           default: break;
         }
         var o = 14 * v;
@@ -913,6 +1107,12 @@ var CORE = (function () {
         case 1: { var zc = (bz + czA) / 2; ccI = colFill(A_ICE, 0.5 + (zc - zC) / (2.2 * zS + 1e-6)); crI = ccI[0]; cgI = ccI[1]; cbI = ccI[2]; caI = 0.9; break; }
         case 4: ccI = colFill(A_MOIRE, (gap - GAP0) / (DELTA + 1e-6)); crI = ccI[0]; cgI = ccI[1]; cbI = ccI[2]; caI = 0.9; break;
         case 5: { var brI = Math.min(1, zMag * spGain); crI = 0.1 + 0.8 * brI * (zeta[2 * iv] >= 0 ? 1 : 0.25); cgI = 0.12; cbI = 0.2 + 0.7 * brI * (zeta[2 * iv + 1] >= 0 ? 1 : 0.25); caI = 0.9; break; }
+        case 7: crI = 0.55; cgI = 0.58; cbI = 0.65; caI = 0.95; break;
+        case 8: {
+          var jMI = Math.sqrt(fluxInter[fiO] * fluxInter[fiO] + fluxInter[fiO + 1] * fluxInter[fiO + 1] + fluxInter[fiO + 2] * fluxInter[fiO + 2]);
+          var jNormI = Math.min(1, jMI / Math.max(opt.jRef || 0.01, 0.006));
+          ccI = colFill(A_INF, jNormI); crI = ccI[0]; cgI = ccI[1]; cbI = ccI[2]; caI = 0.95; break;
+        }
         default: break;
       }
       var oz = 14 * iv;
@@ -940,40 +1140,108 @@ var CORE = (function () {
   }
 
   // ── statistics: pair distribution g(r) ────────────────────────────────
+  // which: 0 = A voids (3D physical), 1 = B voids (3D corrugated),
+  //        2 = inter-layer open-channel weighted g_open(r),
+  //        3 = cross-layer A↔B in-plane registry pair distribution g_AB(r)
   function computeRDF(sim, which, bins, rmax) {
     var hist = new Float32Array(bins);
-    var inst = which === 0 ? sim.instA : which === 1 ? sim.instB : sim.instI;
-    var Nv = inst.length / 14;
     var D2 = D_NM, rmax2 = rmax * rmax;
     var nS = 0, K = 7;
-    var samples = 320, stride = Math.max(1, Math.floor(Nv / samples));
+    if (which === 3) {
+      // Cross-layer A↔B in-plane g_AB(r): maps each sampled A void into B-frame
+      // and measures distances to surrounding B voids (sensitive to twist angle!)
+      var instA = sim.instA, instB = sim.instB, Nav = sim.Nav, Nbv = sim.Nbv;
+      var strideC = Math.max(1, Math.floor(Nav / 360));
+      var cTh = Math.cos(-sim.theta), sTh = Math.sin(-sim.theta);
+      for (var sC = 0; sC < Nav; sC += strideC) {
+        var iiC = Math.floor(sC / sim.nvy), jjC = sC % sim.nvy;
+        if (iiC < 4 || iiC >= sim.nvx - 4 || jjC < 4 || jjC >= sim.nvy - 4) continue;
+        var ax = instA[14 * sC], ay = instA[14 * sC + 1];
+        var dxp = ax / D2 - sim.px0, dyp = ay / D2 - sim.py0;
+        var qbx = cTh * dxp - sTh * dyp + sim.px0, qby = sTh * dxp + cTh * dyp + sim.py0;
+        var mb0 = Math.round((qby - 0.5) / 1.5 - 1);
+        var nb0 = Math.round(qbx / SQ3 - (mb0 + 1) / 2 - 0.5);
+        nS++;
+        for (var dnC = -K; dnC <= K; dnC++) for (var dmC = -K; dmC <= K; dmC++) {
+          var qB = sim.bvoidMap[(nb0 + dnC) * 100000 + (mb0 + dmC)];
+          if (qB === undefined) continue;
+          var ddxC = instB[14 * qB] - ax, ddyC = instB[14 * qB + 1] - ay;
+          var d2C = ddxC * ddxC + ddyC * ddyC;
+          if (d2C > rmax2) continue;
+          var bC = Math.min(bins - 1, Math.floor(Math.sqrt(d2C) / rmax * bins));
+          if (bC >= 0) hist[bC]++;
+        }
+      }
+      var rhoB = Nbv / (sim.winArea * D2 * D2);
+      var drC = rmax / bins, outC = new Float32Array(bins);
+      for (var bc2 = 0; bc2 < bins; bc2++) {
+        var r0C = bc2 * drC, r1C = r0C + drC;
+        var expectC = nS * rhoB * Math.PI * (r1C * r1C - r0C * r0C);
+        outC[bc2] = hist[bc2] / Math.max(expectC, 1e-9);
+      }
+      return outC;
+    }
+    var inst = which === 0 ? sim.instA : which === 1 ? sim.instB : sim.instI;
+    var Nv = inst.length / 14;
+    var samples = 360, stride = Math.max(1, Math.floor(Nv / samples));
+    var statIntra = sim.statIntra, statInter = sim.statInter;
+    var wSum = 0;
     for (var s0 = 0; s0 < Nv; s0 += stride) {
       var px = inst[14 * s0], py = inst[14 * s0 + 1];
-      nS++;
       if (which === 1) {
-        // B voids: neighbor window over the B-frame grid via (n,m) map
+        // B voids: 3D physical distance (includes moiré corrugation & thermal/laser z ripples)
+        var pzB = statIntra[12 * (sim.Nav + s0) + 11] * D2;
         var bn = sim.bvoidNM[2 * s0], bm = sim.bvoidNM[2 * s0 + 1];
+        nS++;
         for (var dn = -K; dn <= K; dn++) for (var dm = -K; dm <= K; dm++) {
           if (dn === 0 && dm === 0) continue;
           var q = sim.bvoidMap[(bn + dn) * 100000 + (bm + dm)];
           if (q === undefined) continue;
           var ddx0 = inst[14 * q] - px, ddy0 = inst[14 * q + 1] - py;
-          var d20 = ddx0 * ddx0 + ddy0 * ddy0;
+          var ddz0 = statIntra[12 * (sim.Nav + q) + 11] * D2 - pzB;
+          var d20 = ddx0 * ddx0 + ddy0 * ddy0 + ddz0 * ddz0;
           if (d20 > rmax2 || d20 < 1e-12) continue;
           var b0 = Math.floor(Math.sqrt(d20) / rmax * bins);
           if (b0 >= 0 && b0 < bins) hist[b0]++;
         }
+      } else if (which === 2) {
+        // Inter-layer voids: open-channel weighted g_open(r) at registry-shifted midpoints (x+0.5*reg) + 3D gap height
+        var iiI = Math.floor(s0 / sim.nvy), jjI = s0 % sim.nvy;
+        if (iiI < 3 || iiI >= sim.nvx - 3 || jjI < 3 || jjI >= sim.nvy - 3) continue;
+        var rx0 = statInter[8 * s0], ry0 = statInter[8 * s0 + 1], gap0 = statInter[8 * s0 + 2];
+        var w0 = rx0 * rx0 + ry0 * ry0;                        // open-channel weight (AA≈1, AB≈0)
+        var ix0 = px + 0.5 * rx0 * D2, iy0 = py + 0.5 * ry0 * D2;
+        var iz0 = (statInter[8 * s0 + 7] + 0.5 * gap0) * D2;
+        nS++; wSum += w0;
+        for (var dnI = -K; dnI <= K; dnI++) for (var dmI = -K; dmI <= K; dmI++) {
+          if (dnI === 0 && dmI === 0) continue;
+          var tiI = iiI + dnI, tjI = jjI + dmI;
+          if (tiI < 0 || tiI >= sim.nvx || tjI < 0 || tjI >= sim.nvy) continue;
+          var qI = tiI * sim.nvy + tjI;
+          var rx1 = statInter[8 * qI], ry1 = statInter[8 * qI + 1], gap1 = statInter[8 * qI + 2];
+          var w1 = rx1 * rx1 + ry1 * ry1;
+          var ddxI = (inst[14 * qI] + 0.5 * rx1 * D2) - ix0;
+          var ddyI = (inst[14 * qI + 1] + 0.5 * ry1 * D2) - iy0;
+          var ddzI = (statInter[8 * qI + 7] + 0.5 * gap1) * D2 - iz0;
+          var d2I = ddxI * ddxI + ddyI * ddyI + ddzI * ddzI;
+          if (d2I > rmax2 || d2I < 1e-12) continue;
+          var bI = Math.floor(Math.sqrt(d2I) / rmax * bins);
+          if (bI >= 0 && bI < bins) hist[bI] += w0 * w1;
+        }
       } else {
-        // A / inter voids: rectangular index grid
+        // A voids: 3D physical distance on Layer A
         var ii = Math.floor(s0 / sim.nvy), jj = s0 % sim.nvy;
-        if (ii < 3 || ii >= sim.nvx - 3 || jj < 3 || jj >= sim.nvy - 3) { nS--; continue; }
+        if (ii < 3 || ii >= sim.nvx - 3 || jj < 3 || jj >= sim.nvy - 3) continue;
+        var pzA = statIntra[12 * s0 + 11] * D2;
+        nS++;
         for (var dn2 = -K; dn2 <= K; dn2++) for (var dm2 = -K; dm2 <= K; dm2++) {
           if (dn2 === 0 && dm2 === 0) continue;
           var ti = ii + dn2, tj = jj + dm2;
           if (ti < 0 || ti >= sim.nvx || tj < 0 || tj >= sim.nvy) continue;
           var q2 = ti * sim.nvy + tj;
           var ddx = inst[14 * q2] - px, ddy = inst[14 * q2 + 1] - py;
-          var d2 = ddx * ddx + ddy * ddy;
+          var ddz = statIntra[12 * q2 + 11] * D2 - pzA;
+          var d2 = ddx * ddx + ddy * ddy + ddz * ddz;
           if (d2 > rmax2 || d2 < 1e-12) continue;
           var b = Math.floor(Math.sqrt(d2) / rmax * bins);
           if (b >= 0 && b < bins) hist[b]++;
@@ -981,10 +1249,12 @@ var CORE = (function () {
       }
     }
     var rho = Nv / (sim.winArea * D2 * D2);
+    var wMean = which === 2 && nS > 0 ? (wSum / nS) : 1;
+    var wNorm = which === 2 ? Math.max(wMean * wMean, 1e-6) : 1;
     var dr = rmax / bins, out = new Float32Array(bins);
     for (var b2 = 0; b2 < bins; b2++) {
       var r0 = b2 * dr, r1 = r0 + dr;
-      var expect = nS * rho * Math.PI * (r1 * r1 - r0 * r0);
+      var expect = nS * rho * Math.PI * (r1 * r1 - r0 * r0) * wNorm;
       out[b2] = hist[b2] / Math.max(expect, 1e-9);
     }
     return out;
@@ -1020,6 +1290,7 @@ var CORE = (function () {
     D_NM: D_NM, SQ3: SQ3, GAP0: GAP0, DELTA: DELTA, P: P,
     archimedean: archimedean, findFaces: findFaces, dualSolid: dualSolid, buildCellMesh: buildCellMesh,
     createSim: createSim, stepPhysics: stepPhysics, applyPush: applyPush,
+    fireLaser: fireLaser, fireCoolPulse: fireCoolPulse, bandEnergyEv: bandEnergyEv, groupVelNmFs: groupVelNmFs,
     updateVoids: updateVoids, computeRDF: computeRDF, computeHist: computeHist,
     LUT_MOIRE: LUT_MOIRE, LUT_ICE: LUT_ICE, LUT_INF: LUT_INF, LUT_VIR: LUT_VIR
   };
@@ -1036,7 +1307,7 @@ var CORE = (function () {
   function fail(msg) { var e = document.getElementById('err'); e.style.display = 'block'; e.textContent = msg; }
 
   var canvas = document.getElementById('gl');
-  var gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true });
+  var gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) { fail('WebGL2 not available — use a current Chrome/Edge/Firefox.'); return; }
 
   // ── shader helpers ───────────────────────────────────────────────────
@@ -1068,11 +1339,519 @@ var CORE = (function () {
   var vsBond = '#version 300 es\nprecision highp float;precision highp int;\nlayout(location=0) in uvec2 aPair;\nlayout(location=1) in vec2 aCorner;\nuniform sampler2D uPos;uniform int uW;uniform mat4 uVP;uniform vec2 uRes;uniform float uPx;\nvoid main(){int ia=int(aPair.x),ib=int(aPair.y);ivec2 uva=ivec2(ia%uW,ia/uW);ivec2 uvb=ivec2(ib%uW,ib/uW);vec3 A=texelFetch(uPos,uva,0).xyz;vec3 B=texelFetch(uPos,uvb,0).xyz;vec4 ca=uVP*vec4(A,1.0);vec4 cb=uVP*vec4(B,1.0);vec2 na=ca.xy/max(ca.w,1e-6);vec2 nb=cb.xy/max(cb.w,1e-6);vec2 dir=nb-na;float len=length(dir);vec2 t=(len>1e-9)?dir/len:vec2(1.0,0.0);vec2 nrm=vec2(-t.y,t.x);float u=aCorner.x*0.5+0.5;vec2 p=mix(na,nb,u)+nrm*(aCorner.y*uPx*2.0/uRes.y);float z=mix(ca.z/max(ca.w,1e-6),cb.z/max(cb.w,1e-6),u);gl_Position=vec4(p,z,1.0);}';
   var fsBond = '#version 300 es\nprecision highp float;uniform vec4 uCol;out vec4 o;void main(){o=uCol;}';
 
-  var vsCellWire = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aCenter;\nlayout(location=2) in vec3 aScale;\nlayout(location=3) in vec4 aQuat;\nlayout(location=4) in vec4 aColor;\nuniform mat4 uVP;\nout vec4 vColor;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);gl_Position=uVP*vec4(w,1.0);vColor=aColor;}';
+  var vsCellWire = [
+    '#version 300 es',
+    'precision highp float;',
+    'layout(location=0) in vec3 aVert;',
+    'layout(location=1) in vec3 aCenter;',
+    'layout(location=2) in vec3 aScale;',
+    'layout(location=3) in vec4 aQuat;',
+    'layout(location=4) in vec4 aColor;',
+    'layout(location=5) in vec4 aMag;',
+    'uniform mat4 uVP;',
+    'uniform float uMagMix;',
+    'uniform int uMagPal;',
+    'out vec4 vColor;',
+    qrotGLSL,
+    'vec3 magGradW(float s, int pal){',
+    '  float t = clamp(s * 0.5 + 0.5, 0.0, 1.0);',
+    '  if (pal == 0) { vec3 c0=vec3(0.08,0.04,0.42), c1=vec3(0.04,0.34,1.0), c2=vec3(0.0,0.92,1.0), c3=vec3(0.84,1.0,0.96), c4=vec3(1.0,0.82,0.12), c5=vec3(1.0,0.30,0.04), c6=vec3(1.0,0.04,0.38);',
+    '    float x = t * 6.0; if (x < 1.0) return mix(c0,c1,x); if (x < 2.0) return mix(c1,c2,x-1.0); if (x < 3.0) return mix(c2,c3,x-2.0); if (x < 4.0) return mix(c3,c4,x-3.0); if (x < 5.0) return mix(c4,c5,x-4.0); return mix(c5,c6,x-5.0); }',
+    '  if (pal == 1) { float x = t * 4.0; vec3 c0=vec3(0.16,0.0,0.52), c1=vec3(0.0,0.96,0.84), c2=vec3(0.16,0.12,0.48), c3=vec3(0.92,0.12,1.0), c4=vec3(1.0,0.16,0.54);',
+    '    if (x < 1.0) return mix(c0,c1,x); if (x < 2.0) return mix(c1,c2,x-1.0); if (x < 3.0) return mix(c2,c3,x-2.0); return mix(c3,c4,x-3.0); }',
+    '  if (pal == 2) { float x = t * 4.0; vec3 c0=vec3(0.12,0.03,0.36), c1=vec3(0.0,0.84,0.58), c2=vec3(0.28,0.82,0.96), c3=vec3(1.0,0.62,0.08), c4=vec3(1.0,0.95,0.48);',
+    '    if (x < 1.0) return mix(c0,c1,x); if (x < 2.0) return mix(c1,c2,x-1.0); if (x < 3.0) return mix(c2,c3,x-2.0); return mix(c3,c4,x-3.0); }',
+    '  return 0.52 + 0.48 * cos(6.28318 * (0.85 * t + vec3(0.62, 0.28, 0.95)));',
+    '}',
+    'void main(){',
+    '  vec3 d = normalize(qrot(aQuat, aVert));',
+    '  vec3 w = aCenter + qrot(aQuat, aVert * aScale);',
+    '  gl_Position = uVP * vec4(w, 1.0);',
+    '  float m = clamp(aMag.w, 0.0, 1.0);',
+    '  float over = clamp(aMag.w - 1.0, 0.0, 1.0);',
+    '  float proj = dot(d, normalize(aMag.xyz + vec3(0.0, 0.0, 1e-6)));',
+    '  vec3 mc = magGradW(proj * (0.25 + 0.75 * m), uMagPal) * (1.0 + 0.35 * over);',
+    '  vec3 outC = uMagMix > 0.95 ? mix(vec3(0.18, 0.22, 0.30), mc, smoothstep(0.0, 0.22, m)) : mix(aColor.rgb, mc, clamp(uMagMix * (m + 0.25 * over), 0.0, 1.0));',
+    '  vColor = vec4(outC, aColor.a);',
+    '}'
+  ].join('\n');
   var fsCellWire = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){o=vColor;}';
 
-  var vsCellFacet = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aCenter;\nlayout(location=3) in vec3 aScale;\nlayout(location=4) in vec4 aQuat;\nlayout(location=5) in vec4 aColor;\nuniform mat4 uVP;uniform vec3 uCam;\nout vec3 vN;out vec3 vW;out vec4 vColor;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);vN=normalize(qrot(aQuat,aNormal/aScale));gl_Position=uVP*vec4(w,1.0);vW=w;vColor=aColor;}';
-  var fsCellFacet = '#version 300 es\nprecision highp float;in vec3 vN;in vec3 vW;in vec4 vColor;uniform vec3 uCam;out vec4 o;void main(){vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);vec3 L1=normalize(vec3(0.4,0.55,0.73));vec3 L2=normalize(vec3(-0.6,-0.35,0.55));float dif=max(dot(N,L1),0.0)*0.55+max(dot(N,L2),0.0)*0.25+0.22;float spec=pow(max(dot(reflect(-L1,N),V),0.0),26.0);float rim=pow(1.0-abs(dot(N,V)),3.0);vec3 col=vColor.rgb*dif+vec3(1.0,0.98,0.9)*spec*0.85+vColor.rgb*rim*0.55;o=vec4(col,vColor.a);}';
+  var vsCellFacet = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aCenter;\nlayout(location=3) in vec3 aScale;\nlayout(location=4) in vec4 aQuat;\nlayout(location=5) in vec4 aColor;\nlayout(location=6) in vec4 aMag;\nlayout(location=7) in vec4 aEdge;\nuniform mat4 uVP;uniform vec3 uCam;\nout vec3 vN;out vec3 vW;out vec3 vDir;out vec3 vLocal;out vec4 vColor;out vec4 vMag;out vec4 vEdge;flat out int vId;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);vN=normalize(qrot(aQuat,aNormal/aScale));vDir=qrot(aQuat,aVert);vLocal=aVert;gl_Position=uVP*vec4(w,1.0);vW=w;vColor=aColor;vMag=aMag;vEdge=aEdge;vId=gl_InstanceID;}';
+  // Exact per-pixel planar-mirror reflection of both graphene honeycomb bond
+  // lattices (Layer A + twisted Layer B) AND faceted 60-kite neighboring void
+  // balls (with their own spinning kite edges) in each flat kite facet of the
+  // deltoidal hexecontahedron, plus zoom-dependent facet bevel edges, surface
+  // shading modes, and 3D magnetic principal-axis dipole color gradient.
+  var fsCellFacet = [
+    '#version 300 es',
+    'precision highp float;',
+    'precision highp int;',
+    'precision highp isampler2D;',
+    'in vec3 vN;',
+    'in vec3 vW;',
+    'in vec3 vDir;',
+    'in vec3 vLocal;',
+    'in vec4 vColor;',
+    'in vec4 vMag;',
+    'in vec4 vEdge;',
+    'flat in int vId;',
+    'uniform vec3 uCam;',
+    'uniform sampler2D uPos;',
+    'uniform int uPosW;',
+    'uniform int uNA;',
+    'uniform ivec2 uGridA;',
+    'uniform ivec4 uGridB;',
+    'uniform sampler2D uVoidPos;',
+    'uniform sampler2D uVoidCol;',
+    'uniform sampler2D uVoidMag;',
+    'uniform sampler2D uVoidQuat;',
+    'uniform isampler2D uBGrid;',
+    'uniform isampler2D uFaceLut;',
+    'uniform sampler2D uFaceN;',
+    'uniform float uFaceD0;',
+    'uniform int uVoidW;',
+    'uniform ivec4 uVoidCounts;', // (nvx, nvy, Niv, Nav)
+    'uniform ivec3 uVisFlags;',   // (visI, visA, visB)
+    'uniform vec2 uPivot;',
+    'uniform vec2 uTwistCS;',
+    'uniform vec2 uWinC0;',
+    'uniform vec2 uWinE1;',
+    'uniform vec2 uWinE2;',
+    'uniform float uWinDet;',
+    'uniform float uDnm;',
+    'uniform float uZA;',
+    'uniform float uZB;',
+    'uniform float uGapScale;',
+    'uniform float uBondHalfW;',
+    'uniform int uSurfMode;',
+    'uniform float uMagMix;',
+    'uniform int uMagPal;',
+    'out vec4 o;',
+    'const float PI = 3.14159265359;',
+    'const float SQ3 = 1.73205081;',
+    'const float HALF_SQ3 = 0.86602540;',
+    'const vec2 HEX_S = vec2(1.73205081, 3.0);',
+    qrotGLSL,
+    'vec2 toLayerB(vec2 p){ vec2 d = p - uPivot; return vec2(uTwistCS.x*d.x + uTwistCS.y*d.y, -uTwistCS.y*d.x + uTwistCS.x*d.y) + uPivot; }',
+    'vec3 fetchAtom(int idx){ return texelFetch(uPos, ivec2(idx % uPosW, idx / uPosW), 0).xyz; }',
+    'vec4 fetchVoidPos(int id){ return texelFetch(uVoidPos, ivec2(id % uVoidW, id / uVoidW), 0); }',
+    'vec4 fetchVoidCol(int id){ return texelFetch(uVoidCol, ivec2(id % uVoidW, id / uVoidW), 0); }',
+    'vec4 fetchVoidMag(int id){ return texelFetch(uVoidMag, ivec2(id % uVoidW, id / uVoidW), 0); }',
+    'vec4 fetchVoidQuat(int id){ return texelFetch(uVoidQuat, ivec2(id % uVoidW, id / uVoidW), 0); }',
+    'vec3 fetchFaceN(int fi){ return texelFetch(uFaceN, ivec2(fi, 0), 0).xyz; }',
+    'void evalPolyFacet(vec3 uLocal, out vec3 outN, out float outEdgeD){',
+    '  float lon = atan(uLocal.y, uLocal.x) / (2.0 * PI) + 0.5;',
+    '  float lat = acos(clamp(uLocal.z, -1.0, 1.0)) / PI;',
+    '  ivec2 lu = ivec2(clamp(int(lon * 256.0), 0, 255), clamp(int(lat * 128.0), 0, 127));',
+    '  ivec4 f4 = texelFetch(uFaceLut, lu, 0);',
+    '  int idxs[4] = int[4](f4.x, f4.y, f4.z, f4.w);',
+    '  float max1 = -2.0, max2 = -2.0;',
+    '  vec3 n1 = uLocal, n2 = uLocal;',
+    '  for (int k = 0; k < 4; k++) {',
+    '    vec3 fn = fetchFaceN(idxs[k]);',
+    '    float d = dot(fn, uLocal);',
+    '    if (d > max1) { max2 = max1; n2 = n1; max1 = d; n1 = fn; }',
+    '    else if (d > max2) { max2 = d; n2 = fn; }',
+    '  }',
+    '  outN = n1;',
+    '  float cos12 = clamp(dot(n1, n2), -0.99, 0.9999);',
+    '  float sin12 = sqrt(max(1.0 - cos12 * cos12, 1e-6));',
+    '  outEdgeD = uFaceD0 * (1.0 - max2 / max(max1, 1e-4)) / sin12;',
+    '}',
+    'void testVoidHit(int nid, vec3 W, vec3 R, inout float bestT, inout int bestId, inout vec4 bestSph){',
+    '  if (nid < 0 || nid == vId) return;',
+    '  vec4 sp = fetchVoidPos(nid);',
+    '  if (sp.w <= 1e-5) return;',
+    '  vec3 oc = W - sp.xyz;',
+    '  float b = dot(oc, R);',
+    '  if (b >= 0.0) return;',
+    '  float c = dot(oc, oc) - sp.w * sp.w;',
+    '  float h = b * b - c;',
+    '  if (h <= 0.0) return;',
+    '  float t = -b - sqrt(h);',
+    '  if (t > 1e-4 && t < bestT) { bestT = t; bestId = nid; bestSph = sp; }',
+    '}',
+    'vec3 magGradient(float s, int pal){',
+    '  float t = clamp(s * 0.5 + 0.5, 0.0, 1.0);',
+    '  if (pal == 0) {',
+    '    // N↔S electric: UV-indigo → cobalt → neon cyan → pearl-mint equator → solar gold → molten orange → blazing crimson-magenta',
+    '    vec3 c0 = vec3(0.08, 0.04, 0.44);',
+    '    vec3 c1 = vec3(0.04, 0.34, 1.00);',
+    '    vec3 c2 = vec3(0.00, 0.92, 1.00);',
+    '    vec3 c3 = vec3(0.84, 1.00, 0.96);',
+    '    vec3 c4 = vec3(1.00, 0.84, 0.12);',
+    '    vec3 c5 = vec3(1.00, 0.32, 0.04);',
+    '    vec3 c6 = vec3(1.00, 0.04, 0.38);',
+    '    float x = t * 6.0;',
+    '    if (x < 1.0) return mix(c0, c1, x);',
+    '    if (x < 2.0) return mix(c1, c2, x - 1.0);',
+    '    if (x < 3.0) return mix(c2, c3, x - 2.0);',
+    '    if (x < 4.0) return mix(c3, c4, x - 3.0);',
+    '    if (x < 5.0) return mix(c4, c5, x - 4.0);',
+    '    return mix(c5, c6, x - 5.0);',
+    '  }',
+    '  if (pal == 1) {',
+    '    // plasma swirl: deep ultraviolet → neon turquoise → electric violet → hot orchid → laser magenta-coral',
+    '    vec3 c0 = vec3(0.16, 0.00, 0.52);',
+    '    vec3 c1 = vec3(0.00, 0.96, 0.84);',
+    '    vec3 c2 = vec3(0.24, 0.16, 0.62);',
+    '    vec3 c3 = vec3(0.92, 0.12, 1.00);',
+    '    vec3 c4 = vec3(1.00, 0.16, 0.54);',
+    '    float x = t * 4.0;',
+    '    if (x < 1.0) return mix(c0, c1, x);',
+    '    if (x < 2.0) return mix(c1, c2, x - 1.0);',
+    '    if (x < 3.0) return mix(c2, c3, x - 2.0);',
+    '    return mix(c3, c4, x - 3.0);',
+    '  }',
+    '  if (pal == 2) {',
+    '    // aurora gold–violet: abyssal violet → neon emerald → electric aqua → molten amber → solar champagne',
+    '    vec3 c0 = vec3(0.12, 0.03, 0.36);',
+    '    vec3 c1 = vec3(0.00, 0.86, 0.58);',
+    '    vec3 c2 = vec3(0.28, 0.84, 0.98);',
+    '    vec3 c3 = vec3(1.00, 0.62, 0.08);',
+    '    vec3 c4 = vec3(1.00, 0.96, 0.48);',
+    '    float x = t * 4.0;',
+    '    if (x < 1.0) return mix(c0, c1, x);',
+    '    if (x < 2.0) return mix(c1, c2, x - 1.0);',
+    '    if (x < 3.0) return mix(c2, c3, x - 2.0);',
+    '    return mix(c3, c4, x - 3.0);',
+    '  }',
+    '  // spectral prism: full saturated optical spectrum',
+    '  return 0.52 + 0.48 * cos(6.28318 * (0.85 * t + vec3(0.62, 0.28, 0.95)));',
+    '}',
+    'vec3 applyMagAxis(vec3 baseAlb, vec3 dir, vec3 spinDir, vec4 mag, float ndvPos, float magMix, int pal, out vec3 magGlow){',
+    '  float mRaw = max(mag.w, 0.0);',
+    '  float m = clamp(mRaw, 0.0, 1.0);',
+    '  float over = clamp(mRaw - 1.0, 0.0, 1.0);',
+    '  vec3 mAxis = normalize(mag.xyz + vec3(0.0, 0.0, 1e-6));',
+    '  float proj = dot(dir, mAxis);',
+    '  // Nonlinear punchy contrast: small magnetization shows gentle tint, strong magnetization',
+    '  // stretches cleanly across all 7 chroma stops with incandescent overdrive at peaks.',
+    '  float dyn = pow(m, 0.72) * (1.0 + 0.22 * over);',
+    '  float sScaled = clamp(proj * dyn, -1.0, 1.0);',
+    '  vec3 gradCol = magGradient(sScaled, pal);',
+    '  // Iridescent color play (Farbspiel) driven by spin-frame azimuth, viewing angle, and overdrive',
+    '  float spinPhase = atan(spinDir.y, spinDir.x) * 0.48 + spinDir.z * 1.4;',
+    '  vec3 prism = 0.5 + 0.5 * cos(6.28318 * (0.36 * proj + 0.52 * (1.0 - ndvPos) + 0.24 * spinPhase + 0.30 * over + vec3(0.0, 0.33, 0.67)));',
+    '  float midBelt = (1.0 - proj * proj);',
+    '  float playAmt = (0.14 + 0.28 * midBelt + 0.22 * (1.0 - ndvPos)) * m * (0.75 + 0.45 * over);',
+    '  gradCol = mix(gradCol, prism, clamp(playAmt, 0.0, 0.55));',
+    '  // Luminous equatorial ring & incandescent polar caps',
+    '  float eqBand = smoothstep(0.075, 0.012, abs(proj)) * smoothstep(0.12, 0.55, m);',
+    '  float nCap = smoothstep(0.78, 0.99, proj) * (0.55 * m + 0.65 * over);',
+    '  float sCap = smoothstep(-0.78, -0.99, proj) * (0.35 * m + 0.45 * over);',
+    '  vec3 eqGlow = mix(vec3(0.70, 1.00, 0.98), prism, 0.55);',
+    '  gradCol = mix(gradCol, eqGlow, eqBand * 0.52);',
+    '  gradCol = mix(gradCol, vec3(1.00, 0.94, 0.86), clamp(nCap * 0.55, 0.0, 0.75));',
+    '  gradCol = mix(gradCol, vec3(0.42, 0.92, 1.00), clamp(sCap * 0.45, 0.0, 0.60));',
+    '  // Emissive chromatic radiance keeps magnetized poles vivid even on shadow-side facets',
+    '  float glowStrength = (0.24 * m * m + 0.42 * over) * (0.55 + 0.45 * abs(proj) + 0.35 * eqBand);',
+    '  if (magMix > 0.95) {',
+    '    vec3 restCol = vec3(0.18, 0.22, 0.30);',
+    '    float magAct = smoothstep(0.0, 0.20, m);',
+    '    magGlow = gradCol * glowStrength * magAct;',
+    '    return mix(restCol, gradCol, magAct) * (0.88 + 0.28 * m + 0.18 * over);',
+    '  }',
+    '  float ovMix = clamp(magMix * (pow(m, 0.78) + 0.20 * over), 0.0, 0.96);',
+    '  magGlow = gradCol * glowStrength * ovMix;',
+    '  return mix(baseAlb, gradCol, ovMix);',
+    '}',
+    'vec4 sampleSheet(vec2 q, vec2 worldD, bool isB, float zFallback){',
+    '  float mf = q.y / 1.5;',
+    '  float nf = q.x / SQ3 - 0.5 * mf;',
+    '  int n0 = int(floor(nf));',
+    '  int m0 = int(floor(mf));',
+    '  float fn = nf - float(n0), fm = mf - float(m0);',
+    '  int i00, i10, i01, i11;',
+    '  if (!isB) {',
+    '    if (n0 < 0 || n0 >= uGridA.x - 1 || m0 < 0 || m0 >= uGridA.y - 1) return vec4(0.0, 0.0, zFallback, 0.0);',
+    '    i00 = n0 * uGridA.y + m0;',
+    '    i10 = (n0 + 1) * uGridA.y + m0;',
+    '    i01 = n0 * uGridA.y + (m0 + 1);',
+    '    i11 = (n0 + 1) * uGridA.y + (m0 + 1);',
+    '  } else {',
+    '    int ni = n0 - uGridB.z, mi = m0 - uGridB.w;',
+    '    if (ni < 0 || ni >= uGridB.x - 1 || mi < 0 || mi >= uGridB.y - 1) return vec4(0.0, 0.0, zFallback, 0.0);',
+    '    i00 = uNA + ni * uGridB.y + mi;',
+    '    i10 = uNA + (ni + 1) * uGridB.y + mi;',
+    '    i01 = uNA + ni * uGridB.y + (mi + 1);',
+    '    i11 = uNA + (ni + 1) * uGridB.y + (mi + 1);',
+    '  }',
+    '  vec3 p00 = fetchAtom(i00), p10 = fetchAtom(i10), p01 = fetchAtom(i01), p11 = fetchAtom(i11);',
+    '  if (min(min(p00.z, p10.z), min(p01.z, p11.z)) < -1e4) return vec4(0.0, 0.0, zFallback, 0.0);',
+    '  vec3 p = mix(mix(p00, p10, fn), mix(p01, p11, fn), fm);',
+    '  vec2 disp = p.xy / uDnm - worldD;',
+    '  return vec4(disp, p.z, 1.0);',
+    '}',
+    'vec3 evalLayer(vec3 W, vec3 R, vec3 dWdx, vec3 dWdy, vec3 dRdx, vec3 dRdy, bool isB, float zFallback){',
+    '  if (abs(R.z) < 1e-4) return vec3(0.0, 0.0, 1e9);',
+    '  vec2 wD = W.xy / uDnm;',
+    '  vec2 qw = isB ? toLayerB(wD) : wD;',
+    '  float z0 = sampleSheet(qw, wD, isB, zFallback).z;',
+    '  float t = (z0 - W.z) / R.z;',
+    '  float maxDist = max(uGapScale * 9.0, 4.0);',
+    '  if (t <= 0.0 || t > maxDist) return vec3(0.0, 0.0, 1e9);',
+    '  vec3 H = W + R * t;',
+    '  vec2 hD = H.xy / uDnm;',
+    '  vec2 q = isB ? toLayerB(hD) : hD;',
+    '  vec4 sh = sampleSheet(q, hD, isB, z0);',
+    '  if (sh.w > 0.5) {',
+    '    float t2 = (sh.z - W.z) / R.z;',
+    '    if (t2 <= 0.0 || t2 > maxDist) return vec3(0.0, 0.0, 1e9);',
+    '    t = t2;',
+    '    H = W + R * t;',
+    '    hD = H.xy / uDnm;',
+    '    q = isB ? toLayerB(hD) : hD;',
+    '    sh = sampleSheet(q, hD, isB, sh.z);',
+    '  }',
+    '  vec2 dWin = hD - uWinC0;',
+    '  vec2 uvWin = vec2(dWin.x * uWinE2.y - dWin.y * uWinE2.x, dWin.y * uWinE1.x - dWin.x * uWinE1.y) / uWinDet;',
+    '  if (uvWin.x < -0.005 || uvWin.x > 1.005 || uvWin.y < -0.005 || uvWin.y > 1.005) return vec3(0.0, 0.0, 1e9);',
+    '  vec2 hAdj = hD - sh.xy;',
+    '  vec2 qAdj = isB ? toLayerB(hAdj) : hAdj;',
+    '  vec2 p0 = qAdj - vec2(HALF_SQ3, 0.5);',
+    '  vec2 ga = mod(p0 + 0.5 * HEX_S, HEX_S) - 0.5 * HEX_S;',
+    '  vec2 gb = mod(p0, HEX_S) - 0.5 * HEX_S;',
+    '  vec2 p = (dot(ga, ga) < dot(gb, gb)) ? ga : gb;',
+    '  vec2 ap = abs(p);',
+    '  float dEdge = max(ap.x, 0.5 * ap.x + HALF_SQ3 * ap.y);',
+    '  float dBond = abs(HALF_SQ3 - dEdge);',
+    '  float dAtom = min(length(ap - vec2(0.0, 1.0)), length(ap - vec2(HALF_SQ3, 0.5)));',
+    '  vec2 dHdx = (dWdx.xy + t * dRdx.xy - ((dWdx.z + t * dRdx.z) / R.z) * R.xy) / uDnm;',
+    '  vec2 dHdy = (dWdy.xy + t * dRdy.xy - ((dWdy.z + t * dRdy.z) / R.z) * R.xy) / uDnm;',
+    '  float px = clamp(max(length(dHdx), length(dHdy)), 1e-4, 1.5);',
+    '  float aa = max(px * 0.85, 0.006);',
+    '  float hw = max(uBondHalfW, 0.55 * px);',
+    '  float aw = max(uBondHalfW * 1.7, 0.75 * px);',
+    '  float resolvable = 1.0 - smoothstep(0.22, 0.75, px);',
+    '  float energy = clamp(uBondHalfW / max(hw, 1e-4), 0.25, 1.0);',
+    '  float fade = exp(-0.32 * t / max(uGapScale, 0.35)) * resolvable * energy;',
+    '  float bondM = (1.0 - smoothstep(hw - aa * 0.5, hw + aa * 0.7, dBond)) * fade;',
+    '  float atomM = (1.0 - smoothstep(aw - aa * 0.5, aw + aa * 0.7, dAtom)) * fade;',
+    '  return vec3(bondM, atomM, t);',
+    '}',
+    'void main(){',
+    '  vec3 N = normalize(vN);',
+    '  vec3 V = normalize(uCam - vW);',
+    '  float ndv = dot(N, V);',
+    '  float ndvPos = max(ndv, 0.0);',
+    '  vec3 R = reflect(-V, N);',
+    '  vec3 dWdx = dFdx(vW), dWdy = dFdy(vW);',
+    '  vec3 dRdx = dFdx(R),  dRdy = dFdy(R);',
+    '  float pxUnit = clamp(max(length(dFdx(vLocal)), length(dFdy(vLocal))), 1e-4, 1.5);',
+    '  vec3 L1 = normalize(vec3(0.4, 0.55, 0.73));',
+    '  vec3 L2 = normalize(vec3(-0.6, -0.35, 0.55));',
+    '  float nl1 = max(dot(N, L1), 0.0);',
+    '  float nl2 = max(dot(N, L2), 0.0);',
+    '  float dif = nl1 * 0.52 + nl2 * 0.22 + 0.22;',
+    '  float spec = pow(max(dot(reflect(-L1, N), V), 0.0), 30.0);',
+    '  float rim = pow(1.0 - ndvPos, 3.0);',
+    '  float fresnel = 0.35 + 0.65 * rim;',
+    '  vec3 albedo = vColor.rgb;',
+    '  vec3 magGlow = vec3(0.0);',
+    '  float alpha = vColor.a;',
+    '  if (uMagMix > 0.001) {',
+    '    albedo = applyMagAxis(albedo, normalize(vDir), normalize(vLocal), vMag, ndvPos, uMagMix, uMagPal, magGlow);',
+    '  }',
+    '  vec3 baseCol;',
+    '  float reflWeight = 1.0;',
+    '  if (uSurfMode == 1) {',
+    '    baseCol = albedo * (nl1 * 0.44 + nl2 * 0.18 + 0.36) + vec3(1.0, 0.98, 0.95) * spec * 0.32 + albedo * rim * 0.26;',
+    '    reflWeight = 0.26;',
+    '  } else if (uSurfMode == 2) {',
+    '    float specM = pow(max(dot(reflect(-L1, N), V), 0.0), 18.0);',
+    '    vec3 metalSpec = mix(vec3(1.0), albedo, 0.62) * specM * 0.95;',
+    '    baseCol = albedo * (nl1 * 0.38 + nl2 * 0.24 + 0.16) + metalSpec + mix(albedo, vec3(0.85, 0.93, 1.0), 0.35) * rim * 0.68;',
+    '    reflWeight = 0.45;',
+    '  } else if (uSurfMode == 3) {',
+    '    float hemi = 0.5 + 0.5 * N.z;',
+    '    baseCol = albedo * (nl1 * 0.46 + nl2 * 0.20 + mix(0.20, 0.36, hemi));',
+    '    reflWeight = 0.0;',
+    '  } else if (uSurfMode == 4) {',
+    '    float specG = pow(max(dot(reflect(-L1, N), V), 0.0), 64.0);',
+    '    baseCol = albedo * (0.35 + 0.35 * nl1) + vec3(0.82, 0.94, 1.0) * rim * 0.95 + vec3(1.0) * specG * 1.15;',
+    '    alpha = clamp(mix(0.24, 0.96, pow(1.0 - ndvPos, 1.65) + specG * 0.6), 0.18, 0.98) * vColor.a;',
+    '    reflWeight = 1.0;',
+    '  } else if (uSurfMode == 5) {',
+    '    vec3 irid = 0.5 + 0.5 * cos(6.28318 * (1.25 * (1.0 - ndvPos) + 0.18 * N.z + vec3(0.0, 0.33, 0.67)));',
+    '    vec3 soap = mix(albedo, irid, 0.38 + 0.42 * rim);',
+    '    baseCol = soap * (dif * 0.92 + 0.08) + vec3(1.0, 0.98, 0.95) * spec * 0.90 + irid * rim * 0.65;',
+    '    reflWeight = 0.72;',
+    '  } else if (uSurfMode == 6) {',
+    '    float qDif = nl1 > 0.62 ? 1.0 : (nl1 > 0.22 ? 0.66 : 0.34);',
+    '    float qSpec = step(0.45, spec);',
+    '    float ink = smoothstep(0.18, 0.32, ndvPos);',
+    '    baseCol = (albedo * qDif + vec3(1.0, 0.98, 0.92) * qSpec * 0.45) * mix(0.18, 1.0, ink);',
+    '    reflWeight = 0.22;',
+    '  } else {',
+    '    baseCol = albedo * dif + vec3(1.0, 0.98, 0.9) * spec * 0.75 + albedo * rim * 0.48;',
+    '    reflWeight = 1.0;',
+    '  }',
+    '  baseCol += magGlow;',
+    '  vec3 col = baseCol;',
+    '  if (ndv > 0.0 && reflWeight > 0.001) {',
+    '    // 1) Ray-trace closest neighboring void ball (2-ring hex neighborhood + adjacent layers)',
+    '    float bestT = 1e9;',
+    '    int bestId = -1;',
+    '    vec4 bestSph = vec4(0.0);',
+    '    int nvx = uVoidCounts.x, nvy = uVoidCounts.y, nI = uVoidCounts.z, nA = uVoidCounts.w;',
+    '    if (vId < nI) {',
+    '      int ii = vId / nvy, jj = vId % nvy;',
+    '      if (abs(R.z) < 0.78) {',
+    '        for (int di = -2; di <= 2; di++) {',
+    '          int ti = ii + di; if (ti < 0 || ti >= nvx) continue;',
+    '          for (int dj = -2; dj <= 2; dj++) {',
+    '            if ((di == 0 && dj == 0) || abs(di + dj) > 2) continue;',
+    '            int tj = jj + dj; if (tj < 0 || tj >= nvy) continue;',
+    '            testVoidHit(ti * nvy + tj, vW, R, bestT, bestId, bestSph);',
+    '          }',
+    '        }',
+    '      }',
+    '      if (uVisFlags.y > 0 && R.z < 0.15) {',
+    '        for (int di = -1; di <= 1; di++) {',
+    '          int ti = ii + di; if (ti < 0 || ti >= nvx) continue;',
+    '          for (int dj = -1; dj <= 1; dj++) {',
+    '            if (abs(di + dj) > 1) continue;',
+    '            int tj = jj + dj; if (tj < 0 || tj >= nvy) continue;',
+    '            testVoidHit(nI + ti * nvy + tj, vW, R, bestT, bestId, bestSph);',
+    '          }',
+    '        }',
+    '      }',
+    '      if (uVisFlags.z > 0 && R.z > -0.15) {',
+    '        vec2 qb = toLayerB(vW.xy / uDnm);',
+    '        int mb0 = int(floor((qb.y - 0.5) / 1.5 - 0.5));',
+    '        int nb0 = int(floor(qb.x / SQ3 - 0.5 * float(mb0 + 1)));',
+    '        for (int dn = -1; dn <= 1; dn++) for (int dm = -1; dm <= 1; dm++) {',
+    '          if (abs(dn + dm) > 1) continue;',
+    '          int ni = nb0 + dn - uGridB.z, mi = mb0 + dm - uGridB.w;',
+    '          if (ni < 0 || ni >= uGridB.x || mi < 0 || mi >= uGridB.y) continue;',
+    '          testVoidHit(texelFetch(uBGrid, ivec2(ni, mi), 0).r, vW, R, bestT, bestId, bestSph);',
+    '        }',
+    '      }',
+    '    } else if (vId < nI + nA) {',
+    '      int loc = vId - nI;',
+    '      int ii = loc / nvy, jj = loc % nvy;',
+    '      if (abs(R.z) < 0.78) {',
+    '        for (int di = -2; di <= 2; di++) {',
+    '          int ti = ii + di; if (ti < 0 || ti >= nvx) continue;',
+    '          for (int dj = -2; dj <= 2; dj++) {',
+    '            if ((di == 0 && dj == 0) || abs(di + dj) > 2) continue;',
+    '            int tj = jj + dj; if (tj < 0 || tj >= nvy) continue;',
+    '            testVoidHit(nI + ti * nvy + tj, vW, R, bestT, bestId, bestSph);',
+    '          }',
+    '        }',
+    '      }',
+    '      if (uVisFlags.x > 0 && R.z > -0.15) {',
+    '        for (int di = -1; di <= 1; di++) {',
+    '          int ti = ii + di; if (ti < 0 || ti >= nvx) continue;',
+    '          for (int dj = -1; dj <= 1; dj++) {',
+    '            if (abs(di + dj) > 1) continue;',
+    '            int tj = jj + dj; if (tj < 0 || tj >= nvy) continue;',
+    '            testVoidHit(ti * nvy + tj, vW, R, bestT, bestId, bestSph);',
+    '          }',
+    '        }',
+    '      }',
+    '    } else {',
+    '      vec2 wD = vW.xy / uDnm;',
+    '      if (abs(R.z) < 0.78) {',
+    '        vec2 qb = toLayerB(wD);',
+    '        int mb0 = int(floor((qb.y - 0.5) / 1.5 - 0.5));',
+    '        int nb0 = int(floor(qb.x / SQ3 - 0.5 * float(mb0 + 1)));',
+    '        for (int dn = -2; dn <= 2; dn++) for (int dm = -2; dm <= 2; dm++) {',
+    '          if (abs(dn + dm) > 2) continue;',
+    '          int ni = nb0 + dn - uGridB.z, mi = mb0 + dm - uGridB.w;',
+    '          if (ni < 0 || ni >= uGridB.x || mi < 0 || mi >= uGridB.y) continue;',
+    '          testVoidHit(texelFetch(uBGrid, ivec2(ni, mi), 0).r, vW, R, bestT, bestId, bestSph);',
+    '        }',
+    '      }',
+    '      if (uVisFlags.x > 0 && R.z < 0.15) {',
+    '        int jj0 = int(floor((wD.y - 0.5) / 1.5 - 0.5));',
+    '        int ii0 = int(floor(wD.x / SQ3 - 0.5 * float(jj0 + 1)));',
+    '        for (int di = -1; di <= 1; di++) {',
+    '          int ti = ii0 + di; if (ti < 0 || ti >= nvx) continue;',
+    '          for (int dj = -1; dj <= 1; dj++) {',
+    '            if (abs(di + dj) > 1) continue;',
+    '            int tj = jj0 + dj; if (tj < 0 || tj >= nvy) continue;',
+    '            testVoidHit(ti * nvy + tj, vW, R, bestT, bestId, bestSph);',
+    '          }',
+    '        }',
+    '      }',
+    '    }',
+    '    vec3 envCol = baseCol;',
+    '    float envAlpha = 0.0;',
+    '    if (bestId >= 0) {',
+    '      vec3 hitP = vW + R * bestT;',
+    '      vec3 Nn = normalize(hitP - bestSph.xyz);',
+    '      vec4 nQuat = fetchVoidQuat(bestId);',
+    '      vec3 nLocal = normalize(qrot(vec4(-nQuat.xyz, nQuat.w), Nn));',
+    '      vec3 nFlatL; float dNbrEdge;',
+    '      evalPolyFacet(nLocal, nFlatL, dNbrEdge);',
+    '      vec3 NnFlat = normalize(qrot(nQuat, nFlatL));',
+    '      vec4 nCol = fetchVoidCol(bestId);',
+    '      vec3 nAlb = nCol.rgb;',
+    '      vec3 nGlow = vec3(0.0);',
+    '      if (uMagMix > 0.001) {',
+    '        nAlb = applyMagAxis(nAlb, Nn, nLocal, fetchVoidMag(bestId), max(dot(NnFlat, -R), 0.0), uMagMix, uMagPal, nGlow);',
+    '      }',
+    '      float nNl1 = max(dot(NnFlat, L1), 0.0);',
+    '      float nDif = nNl1 * 0.56 + max(dot(NnFlat, L2), 0.0) * 0.24 + 0.24;',
+    '      float nSpec = pow(max(dot(reflect(-L1, NnFlat), -R), 0.0), 28.0);',
+    '      float nRim = pow(1.0 - max(dot(NnFlat, -R), 0.0), 2.5);',
+    '      vec3 nbrShade = nAlb * nDif + nGlow + vec3(1.0, 0.98, 0.92) * nSpec * 0.78 + nAlb * nRim * 0.36;',
+    '      // Reflected neighbor kite facet edges (zoom-dependent, matching main disco ball bevels)',
+    '      float nbrStep = max(length(dWdx + bestT * dRdx), length(dWdy + bestT * dRdy));',
+    '      float nbrPx = clamp(nbrStep / max(bestSph.w, 1e-4), 1e-4, 1.5);',
+    '      float nbrZoom = 1.0 - smoothstep(0.055, 0.17, nbrPx);',
+    '      float nSeamW = max(0.013, 0.95 * nbrPx);',
+    '      float nSeam = (1.0 - smoothstep(nSeamW - nbrPx * 0.55, nSeamW + nbrPx * 0.65, dNbrEdge)) * nbrZoom;',
+    '      float nBevel = (1.0 - smoothstep(nSeamW * 0.75, nSeamW * 2.4 + nbrPx * 0.5, dNbrEdge)) * (1.0 - nSeam) * nbrZoom;',
+    '      nbrShade = mix(nbrShade, vec3(0.02, 0.03, 0.06), nSeam * 0.90);',
+    '      nbrShade += vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nNl1) * nBevel * 0.58;',
+    '      float nbrFade = exp(-0.72 * bestT / max(uGapScale, 0.35));',
+    '      envAlpha = clamp((0.50 + 0.42 * fresnel) * reflWeight * nbrFade, 0.0, 0.90);',
+    '      envCol = nbrShade;',
+    '    }',
+    '    // 2) Ray-trace Layer A & Layer B graphene bond sheets (occluded behind any closer neighbor ball)',
+    '    vec3 rA = evalLayer(vW, R, dWdx, dWdy, dRdx, dRdy, false, uZA);',
+    '    vec3 rB = evalLayer(vW, R, dWdx, dWdy, dRdx, dRdy, true,  uZB);',
+    '    if (rA.z > bestT) rA.xy = vec2(0.0);',
+    '    if (rB.z > bestT) rB.xy = vec2(0.0);',
+    '    vec3 cBondA = vec3(0.62, 0.88, 1.00);',
+    '    vec3 cBondB = vec3(1.00, 0.84, 0.56);',
+    '    vec3 cAtomA = vec3(0.92, 0.98, 1.00);',
+    '    vec3 cAtomB = vec3(1.00, 0.96, 0.86);',
+    '    float aA = clamp(max(rA.x, rA.y), 0.0, 1.0);',
+    '    float aB = clamp(max(rB.x, rB.y), 0.0, 1.0);',
+    '    vec3 colA = mix(cBondA, cAtomA, clamp(rA.y / max(aA, 1e-4), 0.0, 1.0));',
+    '    vec3 colB = mix(cBondB, cAtomB, clamp(rB.y / max(aB, 1e-4), 0.0, 1.0));',
+    '    vec3 reflCol;',
+    '    float reflA;',
+    '    if (rA.z <= rB.z) {',
+    '      reflA = aA + (1.0 - aA) * aB;',
+    '      reflCol = (colA * aA + colB * (1.0 - aA) * aB) / max(reflA, 1e-4);',
+    '    } else {',
+    '      reflA = aB + (1.0 - aB) * aA;',
+    '      reflCol = (colB * aB + colA * (1.0 - aB) * aA) / max(reflA, 1e-4);',
+    '    }',
+    '    col = mix(baseCol, envCol, envAlpha);',
+    '    float atomGlow = max(rA.y, rB.y) * reflWeight;',
+    '    float blend = clamp(reflA * reflWeight * (0.62 + 0.38 * fresnel), 0.0, 0.94);',
+    '    col = mix(col, reflCol, blend) + vec3(1.0, 0.98, 0.92) * atomGlow * (0.35 + 0.35 * fresnel);',
+    '  }',
+    '  // Zoom-dependent kite facet edges (dark mirror-tile grout seam + micro-bevel glint)',
+    '  float edgeZoom = 1.0 - smoothstep(0.055, 0.16, pxUnit);',
+    '  if (edgeZoom > 0.002) {',
+    '    float dKite = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));',
+    '    float seamW = max(0.011, 0.90 * pxUnit);',
+    '    float seamM = (1.0 - smoothstep(seamW - pxUnit * 0.55, seamW + pxUnit * 0.65, dKite)) * edgeZoom;',
+    '    float bevelM = (1.0 - smoothstep(seamW * 0.75, seamW * 2.4 + pxUnit * 0.5, dKite)) * (1.0 - seamM) * edgeZoom;',
+    '    col = mix(col, vec3(0.02, 0.03, 0.06), seamM * 0.90);',
+    '    col += (vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nl1) + vec3(0.35) * rim) * bevelM * 0.58;',
+    '  }',
+    '  o = vec4(col, alpha);',
+    '}'
+  ].join('\n');
 
   var vsGlint = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aCenter;\nlayout(location=2) in vec3 aScale;\nlayout(location=3) in vec4 aQuat;\nlayout(location=4) in vec4 aColor;\nuniform mat4 uVP;uniform float uPx;\nout vec4 vColor;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);vec4 cp=uVP*vec4(w,1.0);gl_Position=cp;gl_PointSize=clamp(uPx*0.25/max(cp.w,0.001),1.0,4.0);vColor=vec4(aColor.rgb*2.2+0.2,min(aColor.a*1.4,1.0));}';
   var fsGlint = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){vec2 q=gl_PointCoord*2.0-1.0;float r2=dot(q,q);if(r2>1.0)discard;o=vec4(vColor.rgb,vColor.a*(1.0-r2));}';
@@ -1083,25 +1862,109 @@ var CORE = (function () {
   var progBG = program(vsBG, fsBG), progAtom = program(vsAtom, fsAtom), progBond = program(vsBond, fsBond);
   var progWire = program(vsCellWire, fsCellWire), progFacet = program(vsCellFacet, fsCellFacet);
   var progGlint = program(vsGlint, fsGlint), progSel = program(vsSel, fsSel);
-  var vsNeedle = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec2 aCorner;\nlayout(location=1) in vec3 aNC;\nlayout(location=2) in vec3 aND;\nlayout(location=3) in vec2 aTL;\nlayout(location=4) in vec4 aNCol;\nuniform mat4 uVP;uniform vec2 uRes;uniform float uPx;\nout vec4 vColor;\nvoid main(){if(aTL.y<1e-6){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}float tt=aCorner.x*0.5+0.5;vec3 P0=aNC+aND*aTL.x;vec3 P1=aNC+aND*(aTL.x+aTL.y);vec3 W=mix(P0,P1,tt);vec4 c0=uVP*vec4(P0,1.0);vec4 c1=uVP*vec4(P1,1.0);vec4 cw=uVP*vec4(W,1.0);vec2 n0=c0.xy/max(c0.w,1e-6);vec2 n1=c1.xy/max(c1.w,1e-6);vec2 dir=n1-n0;float l=length(dir);vec2 tg=(l>1e-9)?dir/l:vec2(1.0,0.0);vec2 nrm=vec2(-tg.y,tg.x);vec2 nw=cw.xy/max(cw.w,1e-6);vec2 p=nw+nrm*(aCorner.y*uPx*2.0/uRes.y);gl_Position=vec4(p,cw.z/max(cw.w,1e-6),1.0);vColor=aNCol;}';
+  var vsNeedle = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec2 aCorner;\nlayout(location=1) in vec3 aNC;\nlayout(location=2) in vec3 aND;\nlayout(location=3) in vec2 aTL;\nlayout(location=4) in vec4 aNCol;\nuniform mat4 uVP;uniform vec2 uRes;uniform float uPx;\nout vec4 vColor;\nvoid main(){if(aTL.y<1e-6){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}float tt=aCorner.x*0.5+0.5;vec3 P0=aNC+aND*aTL.x;vec3 P1=aNC+aND*(aTL.x+aTL.y);vec3 W=mix(P0,P1,tt);vec4 c0=uVP*vec4(P0,1.0);vec4 c1=uVP*vec4(P1,1.0);vec4 cw=uVP*vec4(W,1.0);vec2 n0=c0.xy/max(c0.w,1e-6);vec2 n1=c1.xy/max(c1.w,1e-6);vec2 dPx=(n1-n0)*uRes;float l=length(dPx);vec2 tg=(l>1e-6)?dPx/l:vec2(1.0,0.0);vec2 nrm=vec2(-tg.y,tg.x);vec2 nw=cw.xy/max(cw.w,1e-6);vec2 p=nw+(nrm*aCorner.y*uPx*2.0)/uRes;gl_Position=vec4(p,cw.z/max(cw.w,1e-6),1.0);vColor=aNCol;}';
   var fsNeedle = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){o=vColor;}';
   var progNeedle = program(vsNeedle, fsNeedle);
-  // REAL mirror primitives: each facet of the deltoidal hexecontahedron is a
-  // flat mirror (plane normal n̂, distance d·r from the ball center — the
-  // polar-reciprocal facet planes, same construction as dome-mapper's
-  // deltoidal60). The image of a surrounding atom is its reflection across
-  // the facet whose normal is closest to the view/feature bisector:
-  //   X'' = X − 2(n̂·(X−C) − d·r)·n̂
-  // The facet lookup goes through an equirectangular direction→plane LUT
-  // (512×256, built once per geometry) — the same direction-to-facet
-  // conversion dome-mapper uses for its texture mapping, but feeding real
-  // primitives instead of a texture.
-  var vsImgBond = '#version 300 es\nprecision highp float;precision highp int;\nlayout(location=0) in vec2 aCorner;\nlayout(location=1) in uvec3 aMeta;\nuniform sampler2D uPos;uniform int uPosW;\nuniform sampler2D uCell;uniform int uCellW;\nuniform sampler2D uLut;\nuniform mat4 uVP;uniform vec2 uRes;uniform float uPx;uniform vec3 uCam;\nout vec4 vColor;\nconst float PI=3.14159265358979;\nvec3 mirrorPoint(vec3 X,vec3 C,float r,vec3 vDir){vec3 xl=X-C;vec3 xh=normalize(xl);vec3 b=normalize(vDir+xh);float lon=atan(b.y,b.x)/(2.0*PI)+0.5;float lat=acos(clamp(b.z,-1.0,1.0))/PI;vec4 P=texture(uLut,vec2(lon,lat));float h=dot(xl,P.xyz)-P.w*r;return X-2.0*h*P.xyz;}\nvoid main(){int vid=int(aMeta.x);ivec2 cu=ivec2(vid%uCellW,vid/uCellW);vec4 cell=texelFetch(uCell,cu,0);vec3 C=cell.xyz;float r=cell.w;vec3 vDir=normalize(uCam-C);vec3 A=texelFetch(uPos,ivec2(int(aMeta.y)%uPosW,int(aMeta.y)/uPosW),0).xyz;vec3 B=texelFetch(uPos,ivec2(int(aMeta.z)%uPosW,int(aMeta.z)/uPosW),0).xyz;vec3 Ap=mirrorPoint(A,C,r,vDir);vec3 Bp=mirrorPoint(B,C,r,vDir);if(r<1e-6||length(Bp-Ap)<1e-6){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}float tt=aCorner.x*0.5+0.5;vec3 W=mix(Ap,Bp,tt);vec4 c0=uVP*vec4(Ap,1.0);vec4 c1=uVP*vec4(Bp,1.0);vec4 cw=uVP*vec4(W,1.0);vec2 n0=c0.xy/max(c0.w,1e-6);vec2 n1=c1.xy/max(c1.w,1e-6);vec2 dir=n1-n0;float l=length(dir);vec2 tg=(l>1e-9)?dir/l:vec2(1.0,0.0);vec2 nrm=vec2(-tg.y,tg.x);vec2 nw=cw.xy/max(cw.w,1e-6);vec2 p=nw+nrm*(aCorner.y*uPx*2.0/uRes.y);gl_Position=vec4(p,cw.z/max(cw.w,1e-6),1.0);vColor=vec4(0.5,0.72,1.0,0.85);}';
-  var fsImgBond = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){o=vColor;}';
-  var progImgBond = program(vsImgBond, fsImgBond);
-  var vsImgAtom = '#version 300 es\nprecision highp float;precision highp int;\nlayout(location=0) in uvec2 aMeta;\nuniform sampler2D uPos;uniform int uPosW;\nuniform sampler2D uCell;uniform int uCellW;\nuniform sampler2D uLut;\nuniform mat4 uVP;uniform float uPx;uniform vec3 uCam;\nout vec4 vColor;\nconst float PI=3.14159265358979;\nvec3 mirrorPoint(vec3 X,vec3 C,float r,vec3 vDir){vec3 xl=X-C;vec3 xh=normalize(xl);vec3 b=normalize(vDir+xh);float lon=atan(b.y,b.x)/(2.0*PI)+0.5;float lat=acos(clamp(b.z,-1.0,1.0))/PI;vec4 P=texture(uLut,vec2(lon,lat));float h=dot(xl,P.xyz)-P.w*r;return X-2.0*h*P.xyz;}\nvoid main(){int vid=int(aMeta.x);ivec2 cu=ivec2(vid%uCellW,vid/uCellW);vec4 cell=texelFetch(uCell,cu,0);vec3 C=cell.xyz;float r=cell.w;vec3 X=texelFetch(uPos,ivec2(int(aMeta.y)%uPosW,int(aMeta.y)/uPosW),0).xyz;vec3 W=mirrorPoint(X,C,r,normalize(uCam-C));vec4 cw=uVP*vec4(W,1.0);gl_Position=cw;gl_PointSize=clamp(uPx*0.5/max(cw.w,0.001),1.0,4.0);vColor=(r>1e-6)?vec4(1.0,0.95,0.8,0.95):vec4(0.0);}';
-  var fsImgAtom = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){vec2 q=gl_PointCoord*2.0-1.0;float r2=dot(q,q);if(r2>1.0)discard;o=vec4(vColor.rgb,vColor.a*(1.0-r2));}';
-  var progImgAtom = program(vsImgAtom, fsImgAtom);
+  // Flux needle tip trails: tapered glowing screen-space ribbons behind each moving needle tip
+  var vsTrail = [
+    '#version 300 es',
+    'precision highp float;',
+    'layout(location=0) in vec2 aCorner;',
+    'layout(location=1) in vec4 aP0;',
+    'layout(location=2) in vec4 aP1;',
+    'uniform mat4 uVP;',
+    'uniform vec2 uRes;',
+    'uniform float uPx;',
+    'out float vFade;',
+    'out float vCross;',
+    'void main(){',
+    '  float tt = aCorner.x * 0.5 + 0.5;',
+    '  vec3 W = mix(aP0.xyz, aP1.xyz, tt);',
+    '  float fade = mix(aP0.w, aP1.w, tt);',
+    '  vec4 c0 = uVP * vec4(aP0.xyz, 1.0);',
+    '  vec4 c1 = uVP * vec4(aP1.xyz, 1.0);',
+    '  vec4 cw = uVP * vec4(W, 1.0);',
+    '  if (c0.w <= 1e-4 || c1.w <= 1e-4 || cw.w <= 1e-4) { gl_Position = vec4(2.0,2.0,2.0,1.0); vFade = 0.0; vCross = 0.0; return; }',
+    '  vec2 n0 = c0.xy / c0.w, n1 = c1.xy / c1.w;',
+    '  vec2 dPx = (n1 - n0) * uRes;',
+    '  float l = length(dPx);',
+    '  vec2 tg = (l > 1e-6) ? dPx / l : vec2(1.0, 0.0);',
+    '  vec2 nrm = vec2(-tg.y, tg.x);',
+    '  float px = uPx * (0.28 + 0.72 * fade);',
+    '  vec2 nw = cw.xy / cw.w;',
+    '  vec2 p = nw + (nrm * aCorner.y * px * 2.0) / uRes;',
+    '  gl_Position = vec4(p, cw.z / cw.w, 1.0);',
+    '  vFade = fade;',
+    '  vCross = aCorner.y;',
+    '}'
+  ].join('\n');
+  var fsTrail = [
+    '#version 300 es',
+    'precision highp float;',
+    'in float vFade;',
+    'in float vCross;',
+    'out vec4 o;',
+    'void main(){',
+    '  float core = max(0.0, 1.0 - vCross * vCross);',
+    '  vec3 tailCol = vec3(0.38, 0.14, 1.0);',
+    '  vec3 midCol  = vec3(0.05, 0.92, 1.0);',
+    '  vec3 hiCol   = vec3(1.00, 0.52, 0.88);',
+    '  vec3 headCol = vec3(1.00, 0.96, 0.78);',
+    '  float x = vFade * 3.0;',
+    '  vec3 col = x < 1.0 ? mix(tailCol, midCol, x) : (x < 2.0 ? mix(midCol, hiCol, x - 1.0) : mix(hiCol, headCol, x - 2.0));',
+    '  o = vec4(col, vFade * pow(vFade, 0.55) * core * 0.95);',
+    '}'
+  ].join('\n');
+  var progTrail = program(vsTrail, fsTrail);
+  // Femtosecond laser optical pulse halo + OAM helical ring overlay on the sheet
+  var vsLaser = [
+    '#version 300 es',
+    'precision highp float;',
+    'uniform mat4 uVP;',
+    'uniform vec3 uCenter;',
+    'uniform float uRadius;',
+    'out vec2 vLocal;',
+    'void main(){',
+    '  const vec2 Q[6] = vec2[6](vec2(-1.0,-1.0),vec2(1.0,-1.0),vec2(1.0,1.0),vec2(-1.0,-1.0),vec2(1.0,1.0),vec2(-1.0,1.0));',
+    '  vec2 q = Q[gl_VertexID];',
+    '  vLocal = q;',
+    '  vec3 w = uCenter + vec3(q * uRadius, 0.0);',
+    '  gl_Position = uVP * vec4(w, 1.0);',
+    '}'
+  ].join('\n');
+  var fsLaser = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vLocal;',
+    'uniform float uAge;',
+    'uniform float uOam;',
+    'uniform float uPhase;',
+    'uniform float uKind;',
+    'out vec4 o;',
+    'void main(){',
+    '  float r = length(vLocal) * 3.5;',
+    '  if (r > 3.5) discard;',
+    '  float env = sin(clamp(uAge, 0.0, 1.0) * 3.14159265);',
+    '  env = pow(max(env, 0.0), 0.7) * (1.0 - 0.65 * uAge);',
+    '  if (uKind > 0.5) {',
+    '    float g = exp(-0.18 * r * r) * env;',
+    '    o = vec4(1.0, 0.24, 0.34, g * 0.28);',
+    '    return;',
+    '  }',
+    '  float g = exp(-0.5 * r * r);',
+    '  float phi = atan(vLocal.y, vLocal.x);',
+    '  float ao = abs(uOam);',
+    '  float ring = ao > 0.5 ? min(1.5, pow(r, min(ao, 3.0)) * 1.15) * g : g;',
+    '  float spiral = ao > 0.5 ? (0.55 + 0.45 * cos(uOam * phi - uPhase)) : 1.0;',
+    '  float waveR = 0.6 + 2.4 * uAge;',
+    '  float front = exp(-12.0 * (r - waveR) * (r - waveR)) * (1.0 - uAge);',
+    '  float inten = (ring * spiral * 0.72 + front * 0.55) * env;',
+    '  vec3 col = mix(vec3(0.32, 0.84, 1.0), vec3(0.84, 0.48, 1.0), clamp(ao / 6.0, 0.0, 1.0));',
+    '  col += vec3(0.9, 0.96, 1.0) * front * 0.45;',
+    '  o = vec4(col, clamp(inten, 0.0, 0.92));',
+    '}'
+  ].join('\n');
+  var progLaser = program(vsLaser, fsLaser);
 
   // ── mat4 ─────────────────────────────────────────────────────────────
   function m4persp(fovy, aspect, near, far) {
@@ -1137,22 +2000,27 @@ var CORE = (function () {
   // ── state ────────────────────────────────────────────────────────────
   var S = {
     sim: null, paused: false, fps: 60,
-    twist: 1.1, sizeN: 160, tempK: 0, bondPx: 2, needles: true,
-    mode: 0, solidName: 'rhombicosidodecahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3,
+    twist: 1.1, sizeN: 160, tempK: 0, bondPx: 2, needles: true, trails: true,
+    mode: 0, surfMode: 0, magGrad: false, magPal: 0,
+    solidName: 'rhombicosidodecahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3,
     visI: true, visA: false, visB: false, atoms: false, bonds: false,
-    tool: 0, probe: -1, probeType: -1
+    tool: 0, probe: -1, probeType: -1,
+    lrad: 3.5, lamp: 50, loam: 2, lkmag: 2.5, lkdir: 0, autoPulse: false,
+    lastLaserX: null, lastLaserY: null, lastLaserSq: 1
   };
 
   // ── GPU resources ────────────────────────────────────────────────────
   var posTexW, posTexH, posTex, atomTexBuf;
+  var voidTexW = 1024, voidTexH = 0, voidPosTex = null, voidColTex = null, voidMagTex = null, voidQuatTex = null, bGridTex = null;
+  var voidPosData = null, voidColData = null, voidMagData = null, voidQuatData = null;
+  var faceLutTex = null, faceNTex = null, faceD0Val = 0.935;
   var vaoBG = gl.createVertexArray(), vaoAtom = gl.createVertexArray();
   var vaoBondsA = null, vaoBondsB = null, nBondsA = 0, nBondsB = 0;
-  var vaoWire = null, vaoFacet = null, vaoGlint = null, vaoSel = null, vaoNeedle = null;
-  var instBuf = null, unitWirePos = null, unitWireIdx = null, unitFacet = null, unitGlintPos = null;
+  var vaoWire = null, vaoFacet = null, vaoGlint = null, vaoSel = null, vaoNeedle = null, vaoTrail = null;
+  var instBuf = null, magBuf = null, magT = null, unitWirePos = null, unitWireIdx = null, unitFacet = null, unitGlintPos = null;
   var needleBuf = null, needleT = null, needleGain = 0, needleMeanJ = 0;
-  var cellTex = null, cellTexW = 1024, cellTexH = 0, cellTexData = null;
-  var imgBondBuf = null, imgPointBuf = null, vaoImgBond = null, vaoImgAtom = null, nImgBonds = 0, nImgPoints = 0;
-  var facetLutTex = null, LUTW = 512, LUTH = 256, nFacetPlanes = 0;
+  var TRAIL_N = 14, MAX_TRAIL_SEGS = 285000;
+  var trailBuf = null, trailHist = null, trailSegData = null, trailHead = 0, nTrailSegs = 0;
   var nWireIdx = 0, nFacetVerts = 0, nGlintVerts = 0;
 
   function buildCellGeometry() {
@@ -1170,51 +2038,56 @@ var CORE = (function () {
     unitFacet = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, unitFacet);
     gl.bufferData(gl.ARRAY_BUFFER, mesh.facetSoup, gl.STATIC_DRAW);
-    nFacetVerts = mesh.facetSoup.length / 6;
+    nFacetVerts = mesh.facetSoup.length / 10;
+    // Build static 60-face normal texture + 256×128 top-4 face index LUT for faceted neighbor reflections
+    if (mesh.faceNormals && mesh.faceNormals.length > 0) {
+      faceD0Val = mesh.faceD0 || 0.935;
+      var fnArr = mesh.faceNormals, fnLen = fnArr.length;
+      var fnData = new Float32Array(fnLen * 4);
+      for (var fi = 0; fi < fnLen; fi++) {
+        fnData[4 * fi] = fnArr[fi][0]; fnData[4 * fi + 1] = fnArr[fi][1]; fnData[4 * fi + 2] = fnArr[fi][2]; fnData[4 * fi + 3] = 1;
+      }
+      if (faceNTex) gl.deleteTexture(faceNTex);
+      faceNTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, faceNTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, fnLen, 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, fnLen, 1, gl.RGBA, gl.FLOAT, fnData);
+      var lw = 256, lh = 128, lutI8 = new Int8Array(lw * lh * 4);
+      for (var ly = 0; ly < lh; ly++) {
+        var lat = (ly + 0.5) / lh * Math.PI, sLat = Math.sin(lat), cLat = Math.cos(lat);
+        for (var lx = 0; lx < lw; lx++) {
+          var lon = (lx + 0.5) / lw * Math.PI * 2 - Math.PI;
+          var dx = sLat * Math.cos(lon), dy = sLat * Math.sin(lon), dz = cLat;
+          var b0 = -2, b1 = -2, b2 = -2, b3 = -2, i0 = 0, i1 = 0, i2 = 0, i3 = 0;
+          for (var fk = 0; fk < fnLen; fk++) {
+            var fn = fnArr[fk], d = fn[0] * dx + fn[1] * dy + fn[2] * dz;
+            if (d > b0) { b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = b0; i1 = i0; b0 = d; i0 = fk; }
+            else if (d > b1) { b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = d; i1 = fk; }
+            else if (d > b2) { b3 = b2; i3 = i2; b2 = d; i2 = fk; }
+            else if (d > b3) { b3 = d; i3 = fk; }
+          }
+          var lo = (ly * lw + lx) * 4;
+          lutI8[lo] = i0; lutI8[lo + 1] = i1; lutI8[lo + 2] = i2; lutI8[lo + 3] = i3;
+        }
+      }
+      if (faceLutTex) gl.deleteTexture(faceLutTex);
+      faceLutTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, faceLutTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8I, lw, lh);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, lw, lh, gl.RGBA_INTEGER, gl.BYTE, lutI8);
+    }
     unitGlintPos = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, unitGlintPos);
     gl.bufferData(gl.ARRAY_BUFFER, mesh.glintPos, gl.STATIC_DRAW);
     nGlintVerts = mesh.glintPos.length / 3;
-    // facet planes from the kite soup (Newell normals — outward, unit; plane
-    // distance d at circumradius 1) + equirectangular direction→plane LUT
-    // (the dome-mapper conversion idea: direction → facet, but feeding the
-    // mirror-primitive shaders instead of a texture)
-    var planes = [], seenP = {};
-    for (var t2 = 0; t2 < mesh.facetSoup.length; t2 += 18) {
-      var nx2 = mesh.facetSoup[t2 + 3], ny2 = mesh.facetSoup[t2 + 4], nz2 = mesh.facetSoup[t2 + 5];
-      var key = Math.round(nx2 * 1e4) + '_' + Math.round(ny2 * 1e4) + '_' + Math.round(nz2 * 1e4);
-      if (!seenP[key]) {
-        seenP[key] = 1;
-        planes.push([nx2, ny2, nz2, mesh.facetSoup[t2] * nx2 + mesh.facetSoup[t2 + 1] * ny2 + mesh.facetSoup[t2 + 2] * nz2]);
-      }
-    }
-    var lutData = new Float32Array(LUTW * LUTH * 4);
-    for (var yy = 0; yy < LUTH; yy++) {
-      var lat2 = (yy + 0.5) / LUTH * Math.PI;
-      for (var xx2 = 0; xx2 < LUTW; xx2++) {
-        var lon2 = (xx2 + 0.5) / LUTW * Math.PI * 2 - Math.PI;
-        var dx = Math.sin(lat2) * Math.cos(lon2), dy = Math.sin(lat2) * Math.sin(lon2), dz = Math.cos(lat2);
-        var best = -2, bp = planes[0];
-        for (var fp = 0; fp < planes.length; fp++) {
-          var p2 = planes[fp];
-          var d2 = p2[0] * dx + p2[1] * dy + p2[2] * dz;
-          if (d2 > best) { best = d2; bp = p2; }
-        }
-        var oo = (yy * LUTW + xx2) * 4;
-        lutData[oo] = bp[0]; lutData[oo + 1] = bp[1]; lutData[oo + 2] = bp[2]; lutData[oo + 3] = bp[3];
-      }
-    }
-    if (facetLutTex) gl.deleteTexture(facetLutTex);
-    facetLutTex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, facetLutTex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, LUTW, LUTH);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LUTW, LUTH, gl.RGBA, gl.FLOAT, lutData);
-    nFacetPlanes = planes.length;
     // wire VAO: aVert(0) + instances(1..4)
     vaoWire = gl.createVertexArray();
     gl.bindVertexArray(vaoWire);
@@ -1226,19 +2099,26 @@ var CORE = (function () {
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 56, 24);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 56, 40);
     gl.vertexAttribDivisor(1, 1); gl.vertexAttribDivisor(2, 1); gl.vertexAttribDivisor(3, 1); gl.vertexAttribDivisor(4, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(5, 1);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, unitWireIdx);
-    // facet VAO: aVert(0) aNormal(1) + instances(2..5)
+    // facet VAO: aVert(0) aNormal(1) aEdge(7) + instances(2..5) + aMag(6)
     vaoFacet = gl.createVertexArray();
     gl.bindVertexArray(vaoFacet);
     gl.bindBuffer(gl.ARRAY_BUFFER, unitFacet);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 40, 24);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 56, 0);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 56, 12);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 56, 24);
     gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 56, 40);
     gl.vertexAttribDivisor(2, 1); gl.vertexAttribDivisor(3, 1); gl.vertexAttribDivisor(4, 1); gl.vertexAttribDivisor(5, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
+    gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(6, 1);
     // glint VAO: aVert(0) + instances(1..4)
     vaoGlint = gl.createVertexArray();
     gl.bindVertexArray(vaoGlint);
@@ -1277,6 +2157,11 @@ var CORE = (function () {
     instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, 14 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
+    if (magBuf) gl.deleteBuffer(magBuf);
+    magBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, 4 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
+    magT = new Float32Array(4 * (sim.Nav + sim.Niv + sim.Nbv));
     var quadBuf = null;
     function buildQuad() {
       // screen-space quad corners (±1, ±1) — 2 triangles
@@ -1327,62 +2212,62 @@ var CORE = (function () {
     gl.bindVertexArray(null);
     needleT = new Float32Array(12 * totalV);
     needleGain = 0; needleMeanJ = 0;
-    // cell texture: one RGBA texel per void (center.xyz, radius) for the mirror
-    cellTexH = Math.ceil(totalV / cellTexW);
-    cellTexData = new Float32Array(cellTexW * cellTexH * 4);
-    if (cellTex) gl.deleteTexture(cellTex);
-    cellTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, cellTex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, cellTexW, cellTexH);
+    // flux needle tip trails: ring buffer (TRAIL_N samples/void) + compacted active segment VBO
+    trailHist = new Float32Array(totalV * TRAIL_N * 4);
+    trailSegData = new Float32Array(MAX_TRAIL_SEGS * 8);
+    trailHead = 0; nTrailSegs = 0;
+    if (trailBuf) gl.deleteBuffer(trailBuf);
+    trailBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, trailBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_TRAIL_SEGS * 8 * 4, gl.DYNAMIC_DRAW);
+    if (vaoTrail) gl.deleteVertexArray(vaoTrail);
+    vaoTrail = gl.createVertexArray();
+    gl.bindVertexArray(vaoTrail);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, trailBuf);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+    gl.vertexAttribDivisor(1, 1); gl.vertexAttribDivisor(2, 1);
+    gl.bindVertexArray(null);
+    // Neighbor-reflection data textures: voidPosTex (xyz, r), voidColTex (rgba), voidMagTex (m̂, str), bGridTex (R32I)
+    voidTexH = Math.ceil(totalV / voidTexW);
+    voidPosData = new Float32Array(voidTexW * voidTexH * 4);
+    voidColData = new Float32Array(voidTexW * voidTexH * 4);
+    voidMagData = new Float32Array(voidTexW * voidTexH * 4);
+    voidQuatData = new Float32Array(voidTexW * voidTexH * 4);
+    function mkF32Tex(oldTex, wT, hT) {
+      if (oldTex) gl.deleteTexture(oldTex);
+      var t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, wT, hT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    voidPosTex = mkF32Tex(voidPosTex, voidTexW, voidTexH);
+    voidColTex = mkF32Tex(voidColTex, voidTexW, voidTexH);
+    voidMagTex = mkF32Tex(voidMagTex, voidTexW, voidTexH);
+    voidQuatTex = mkF32Tex(voidQuatTex, voidTexW, voidTexH);
+    var bGridData = new Int32Array(sim.NBx * sim.NBy);
+    bGridData.fill(-1);
+    for (var bv = 0; bv < sim.Nbv; bv++) {
+      var bni = sim.bvoidNM[2 * bv] - sim.n_lo, bmi = sim.bvoidNM[2 * bv + 1] - sim.m_lo;
+      if (bni >= 0 && bni < sim.NBx && bmi >= 0 && bmi < sim.NBy) {
+        bGridData[bmi * sim.NBx + bni] = sim.Niv + sim.Nav + bv;
+      }
+    }
+    if (bGridTex) gl.deleteTexture(bGridTex);
+    bGridTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, bGridTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32I, sim.NBx, sim.NBy);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    // mirror-primitive instances, STATIC: (voidId, atom0, atom1) per bond image,
-    // (voidId, atom) per atom image — [inter][A][B] order, 6 hexagon bonds each,
-    // inter voids additionally carry their capping B atom
-    var g3, a0i, a1i;
-    var bondMeta = new Uint32Array(totalV * 6 * 3);
-    var pointMeta = new Uint32Array((totalV * 6 + sim.Niv) * 2);
-    var w18 = 0, w4 = 0;
-    for (g3 = 0; g3 < totalV; g3++) {
-      var isInter = g3 < sim.Niv;
-      var isA = g3 >= sim.Niv && g3 < sim.Niv + sim.Nav;
-      var vLoc = isInter ? g3 : isA ? g3 - sim.Niv : g3 - sim.Niv - sim.Nav;
-      var vAtoms = isInter ? sim.voidAtomsA : isA ? sim.voidAtomsA : sim.voidAtomsB;
-      var base = 6 * vLoc;
-      for (var k6 = 0; k6 < 6; k6++) {
-        a0i = vAtoms[base + k6]; a1i = vAtoms[base + (k6 + 1) % 6];
-        bondMeta[w18++] = g3; bondMeta[w18++] = a0i; bondMeta[w18++] = a1i;
-        pointMeta[w4++] = g3; pointMeta[w4++] = a0i;
-      }
-      if (isInter) { pointMeta[w4++] = g3; pointMeta[w4++] = sim.interNbr[3 * vLoc]; }
-    }
-    nImgBonds = totalV * 6;
-    nImgPoints = totalV * 6 + sim.Niv;
-    if (imgBondBuf) gl.deleteBuffer(imgBondBuf);
-    imgBondBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, imgBondBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, bondMeta, gl.STATIC_DRAW);
-    if (imgPointBuf) gl.deleteBuffer(imgPointBuf);
-    imgPointBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, imgPointBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, pointMeta, gl.STATIC_DRAW);
-    if (vaoImgBond) gl.deleteVertexArray(vaoImgBond);
-    vaoImgBond = gl.createVertexArray();
-    gl.bindVertexArray(vaoImgBond);
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, imgBondBuf);
-    gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 3, gl.UNSIGNED_INT, 0, 0);
-    gl.vertexAttribDivisor(1, 1);
-    if (vaoImgAtom) gl.deleteVertexArray(vaoImgAtom);
-    vaoImgAtom = gl.createVertexArray();
-    gl.bindVertexArray(vaoImgAtom);
-    gl.bindBuffer(gl.ARRAY_BUFFER, imgPointBuf);
-    gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, 0);
-    gl.vertexAttribDivisor(0, 1);
-    gl.bindVertexArray(null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, sim.NBx, sim.NBy, gl.RED_INTEGER, gl.INT, bGridData);
     sim.Tset = S.tempK;
     for (var i = 0; i < 26; i++) C.stepPhysics(sim);   // pre-warm
     buildCellGeometry();
@@ -1390,15 +2275,15 @@ var CORE = (function () {
   }
 
   // ── camera ───────────────────────────────────────────────────────────
-  var cam = { yaw: 0, pitch: 0.82, dist: 80, target: [0, 0, 0] };
+  var cam = { yaw: -5 * Math.PI / 6, pitch: 1.441, dist: 87, target: [0, 0, 0] };
   function fitCamera() {
     var sim = S.sim;
     var w = (sim.winMaxX - sim.winMinX) * C.D_NM, h = (sim.winMaxY - sim.winMinY) * C.D_NM;
     var cx = (sim.winMaxX + sim.winMinX) / 2 * C.D_NM, cy = (sim.winMaxY + sim.winMinY) / 2 * C.D_NM;
     cam.target = [cx, cy, C.GAP0 * 0.5 * C.D_NM * S.zzx];
     cam.dist = Math.max(w, h) * 1.35 + 8;
-    cam.yaw = Math.atan2(-w, h);
-    cam.pitch = 0.82;
+    cam.yaw = Math.atan2(h, w) - Math.PI;
+    cam.pitch = 1.441;
   }
   function camEye() {
     var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -1413,6 +2298,7 @@ var CORE = (function () {
   canvas.addEventListener('pointerdown', function (e) {
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, b: e.button, moved: false };
+    if (e.button === 0 && S.tool === 2 && !e.shiftKey) laserAt(e.clientX, e.clientY, true);
   });
   canvas.addEventListener('pointermove', function (e) {
     if (!drag) return;
@@ -1431,6 +2317,8 @@ var CORE = (function () {
       cam.target[2] += dy * cpp * s;
     } else if (drag.b === 0 && S.tool === 1) {
       pushAt(e.clientX, e.clientY, 0.35);
+    } else if (drag.b === 0 && S.tool === 2) {
+      laserAt(e.clientX, e.clientY, false);
     }
     drag.x = e.clientX; drag.y = e.clientY;
   });
@@ -1471,6 +2359,27 @@ var CORE = (function () {
     var hx = (r.o[0] + r.d[0] * t) / C.D_NM, hy = (r.o[1] + r.d[1] * t) / C.D_NM;
     C.applyPush(S.sim, hx, hy, 6, 0.9 * strength, r.d[2] > 0 ? -1 : 1);
   }
+  function fireCurrentLaser(xD, yD) {
+    if (!S.sim) return;
+    var tx = xD !== undefined ? xD : (S.lastLaserX !== null ? S.lastLaserX : S.sim.wcx);
+    var ty = yD !== undefined ? yD : (S.lastLaserY !== null ? S.lastLaserY : S.sim.wcy);
+    var sigD = S.lrad / C.D_NM;
+    S.lastLaserX = tx; S.lastLaserY = ty; S.lastLaserSq = sigD * sigD;
+    C.fireLaser(S.sim, { x: tx, y: ty, sigmaNm: S.lrad, fluence: S.lamp, oam: S.loam, kmag: S.lkmag, kdirDeg: S.lkdir });
+  }
+  function laserAt(px, py, force) {
+    var r = unproject(px, py);
+    var zPlane = C.GAP0 * 0.5 * C.D_NM * S.zzx;
+    if (Math.abs(r.d[2]) < 1e-6) return;
+    var t = (zPlane - r.o[2]) / r.d[2];
+    if (t < 0) return;
+    var hx = (r.o[0] + r.d[0] * t) / C.D_NM, hy = (r.o[1] + r.d[1] * t) / C.D_NM;
+    if (!force && S.lastLaserX !== null) {
+      var ddx = hx - S.lastLaserX, ddy = hy - S.lastLaserY;
+      if (ddx * ddx + ddy * ddy < S.lastLaserSq) return;
+    }
+    fireCurrentLaser(hx, hy);
+  }
 
   var curVP = null;
   function probeAt(px, py) {
@@ -1510,9 +2419,52 @@ var CORE = (function () {
       b.onclick = function () { el.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); cb(b); };
     });
   }
-  seg('toolseg', function (b) { S.tool = b.id === 'tool-push' ? 1 : 0; });
-  seg('sizeseg', function (b) { S.sizeN = +b.dataset.n; buildSim(); });
+  function setTool(idx) {
+    S.tool = idx;
+    var ids = ['tool-orbit', 'tool-push', 'tool-laser'];
+    ids.forEach(function (id, k) { document.getElementById(id).classList.toggle('on', k === idx); });
+  }
+  seg('toolseg', function (b) { S.tool = b.id === 'tool-push' ? 1 : b.id === 'tool-laser' ? 2 : 0; });
+  seg('sizeseg', function (b) { S.sizeN = +b.dataset.n; S.lastLaserX = null; S.lastLaserY = null; buildSim(); });
   seg('styleseg', function (b) { S.style = b.id === 'style-mirror' ? 0 : b.id === 'style-wire' ? 1 : 2; });
+
+  function updateLaserReadouts() {
+    var dir = S.lkdir * Math.PI / 180;
+    var eEv = C.bandEnergyEv(-S.lkmag * Math.cos(dir), -S.lkmag * Math.sin(dir));
+    document.getElementById('lradval').textContent = S.lrad.toFixed(1) + ' nm';
+    document.getElementById('lampval').textContent = '' + S.lamp;
+    document.getElementById('loamval').textContent = (S.loam > 0 ? '+' : '') + S.loam;
+    document.getElementById('lkmagval').textContent = S.lkmag.toFixed(1) + ' /nm';
+    document.getElementById('lkdirval').textContent = S.lkdir + '° · ' + eEv.toFixed(1) + 'eV';
+  }
+  function applyLaserPreset(p) {
+    S.lrad = p.rad; S.lamp = p.amp; S.loam = p.oam; S.lkmag = p.kmag; S.lkdir = p.dir;
+    document.getElementById('lrad').value = '' + p.rad;
+    document.getElementById('lamp').value = '' + p.amp;
+    document.getElementById('loam').value = '' + p.oam;
+    document.getElementById('lkmag').value = '' + p.kmag;
+    document.getElementById('lkdir').value = '' + p.dir;
+    updateLaserReadouts();
+    if (S.sim) fireCurrentLaser(S.sim.wcx, S.sim.wcy);
+  }
+  document.getElementById('lp-ring').onclick = function () { applyLaserPreset({ rad: 4.0, amp: 55, oam: 3, kmag: 0, dir: 0 }); };
+  document.getElementById('lp-vortex').onclick = function () { applyLaserPreset({ rad: 5.0, amp: 60, oam: 6, kmag: 0, dir: 0 }); };
+  document.getElementById('lp-skyrm').onclick = function () { applyLaserPreset({ rad: 3.5, amp: 55, oam: 2, kmag: 3.0, dir: S.lkdir }); };
+  document.getElementById('b-fspulse').onclick = function () { if (S.sim) fireCurrentLaser(S.sim.wcx, S.sim.wcy); };
+  document.getElementById('b-coolpulse').onclick = function () { if (S.sim) C.fireCoolPulse(S.sim, { x: S.sim.wcx, y: S.sim.wcy }); };
+  document.getElementById('b-autopulse').onclick = function () {
+    S.autoPulse = !S.autoPulse;
+    this.classList.toggle('on', S.autoPulse);
+    this.style.background = S.autoPulse ? '#1c3a5e' : '';
+    this.style.color = S.autoPulse ? '#9fdcff' : '';
+    if (S.autoPulse && S.sim) fireCurrentLaser();
+  };
+  document.getElementById('lrad').addEventListener('input', function (e) { S.lrad = +e.target.value; updateLaserReadouts(); });
+  document.getElementById('lamp').addEventListener('input', function (e) { S.lamp = +e.target.value; updateLaserReadouts(); });
+  document.getElementById('loam').addEventListener('input', function (e) { S.loam = +e.target.value; updateLaserReadouts(); });
+  document.getElementById('lkmag').addEventListener('input', function (e) { S.lkmag = +e.target.value; updateLaserReadouts(); });
+  document.getElementById('lkdir').addEventListener('input', function (e) { S.lkdir = +e.target.value; updateLaserReadouts(); });
+  updateLaserReadouts();
 
   var twistTimer = null;
   document.getElementById('twist').addEventListener('input', function (e) {
@@ -1527,6 +2479,9 @@ var CORE = (function () {
     document.getElementById('tempval').textContent = S.tempK.toFixed(2) + ' K';
   });
   document.getElementById('shade').addEventListener('change', function (e) { S.mode = +e.target.value; });
+  document.getElementById('surfshade').addEventListener('change', function (e) { S.surfMode = +e.target.value; });
+  document.getElementById('maggrad').onchange = function (e) { S.magGrad = e.target.checked; };
+  document.getElementById('magpal').addEventListener('change', function (e) { S.magPal = +e.target.value; });
   document.getElementById('cellscale').addEventListener('input', function (e) {
     S.cellScale = +e.target.value;
     document.getElementById('cellscaleval').textContent = S.cellScale.toFixed(2);
@@ -1545,12 +2500,18 @@ var CORE = (function () {
   document.getElementById('vatoms').onchange = function (e) { S.atoms = e.target.checked; };
   document.getElementById('vbonds').onchange = function (e) { S.bonds = e.target.checked; };
   document.getElementById('vneedles').onchange = function (e) { S.needles = e.target.checked; };
+  document.getElementById('vtrails').onchange = function (e) { S.trails = e.target.checked; if (!S.trails && trailHist) { trailHist.fill(0); nTrailSegs = 0; } };
   document.getElementById('reset').onclick = resetSim;
   document.getElementById('pause').onclick = togglePause;
   function resetSim() {
     var sim = S.sim;
     sim.pos.set(sim.rest); sim.vel.fill(0); sim.bands.fill(0); sim.zeta.fill(0);
     sim.fluxIntra.fill(0); sim.fluxInter.fill(0); sim.Tmeas = 0;
+    sim.pulses.length = 0;
+    sim.voidQuat.fill(0);
+    for (var qi = 0; qi < sim.voidQuat.length; qi += 4) sim.voidQuat[qi + 3] = 1;
+    if (trailHist) trailHist.fill(0);
+    trailHead = 0; nTrailSegs = 0;
     needleMeanJ = 0;
     sim.Tset = S.tempK;
     for (var i = 0; i < 26; i++) C.stepPhysics(sim);
@@ -1559,13 +2520,19 @@ var CORE = (function () {
   window.addEventListener('keydown', function (e) {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyR') resetSim();
+    else if (e.code === 'KeyL') setTool(S.tool === 2 ? 0 : 2);
+    else if (e.code === 'KeyF') fireCurrentLaser();
+    else if (e.code === 'KeyC') { if (S.sim) C.fireCoolPulse(S.sim, { x: S.sim.wcx, y: S.sim.wcy }); }
     else if (e.code === 'KeyI') { S.visI = !S.visI; document.getElementById('vgap').checked = S.visI; }
     else if (e.code === 'KeyA') { S.visA = !S.visA; document.getElementById('vA').checked = S.visA; }
     else if (e.code === 'KeyB') { S.visB = !S.visB; document.getElementById('vB').checked = S.visB; }
     else if (e.code === 'KeyN') { S.needles = !S.needles; document.getElementById('vneedles').checked = S.needles; }
+    else if (e.code === 'KeyT') { S.trails = !S.trails; document.getElementById('vtrails').checked = S.trails; if (!S.trails && trailHist) { trailHist.fill(0); nTrailSegs = 0; } }
+    else if (e.code === 'KeyM') { S.magGrad = !S.magGrad; document.getElementById('maggrad').checked = S.magGrad; }
+    else if (e.code === 'KeyS') { S.surfMode = (S.surfMode + 1) % 7; document.getElementById('surfshade').value = '' + S.surfMode; }
     else if (e.code.startsWith('Digit')) {
       var d = +e.code.slice(5) - 1;
-      if (d >= 0 && d <= 6) { S.mode = d; document.getElementById('shade').value = '' + d; }
+      if (d >= 0 && d <= 8) { S.mode = d; document.getElementById('shade').value = '' + d; }
     }
   });
 
@@ -1577,7 +2544,7 @@ var CORE = (function () {
   window.addEventListener('resize', resize);
 
   // ── render loop ──────────────────────────────────────────────────────
-  var lastT = performance.now(), fpsEma = 60;
+  var lastT = performance.now(), fpsEma = 60, lastAutoPulseT = 0;
   var rdfEMA = null, histEMA = null, plotFrame = 0, tmpT = null;
 
   function zeroScale(arr) { for (var i = 3; i < arr.length; i += 14) { arr[i] = 0; arr[i + 1] = 0; arr[i + 2] = 0; arr[i + 13] = 0; } }
@@ -1593,10 +2560,14 @@ var CORE = (function () {
       lastT = now;
 
       if (!S.paused) {
+        if (S.autoPulse && (now - lastAutoPulseT) > 1100) {
+          lastAutoPulseT = now;
+          fireCurrentLaser();
+        }
         sim.Tset = S.tempK;
         C.stepPhysics(sim);
       }
-      C.updateVoids(sim, { zzx: S.zzx, cellScale: S.cellScale, mode: S.mode, ema: 0.1 });
+      C.updateVoids(sim, { zzx: S.zzx, cellScale: S.cellScale, mode: S.mode, ema: 0.1, jRef: Math.max(needleMeanJ * 2.5, 0.008) });
 
       if (!S.visI) zeroScale(sim.instI);
       if (!S.visA) zeroScale(sim.instA);
@@ -1624,64 +2595,155 @@ var CORE = (function () {
       var vp = m4mul(proj, m4lookZup(eye, cam.target));
       curVP = vp;
 
-      // instance buffer upload: [inter][A][B]
+      // instance buffer pack: [inter][A][B]
       var total = sim.Nav + sim.Niv + sim.Nbv;
       if (!tmpT || tmpT.length !== 14 * total) tmpT = new Float32Array(14 * total);
       tmpT.set(sim.instI, 0);
       tmpT.set(sim.instA, 14 * sim.Niv);
       tmpT.set(sim.instB, 14 * (sim.Niv + sim.Nav));
-      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, tmpT);
 
-      // flux needles: magnetization axis of the averaged flux, from the cell surface
-      if (S.needles) {
-        var gain = needleMeanJ > 1e-6 ? 0.07 / needleMeanJ : 0;
-        var jSum = 0, jN = 0, ni = 0;
-        var packs = [
-          [sim.instI, sim.fluxInter, 0, S.visI],
-          [sim.instA, sim.fluxIntra, 0, S.visA],
-          [sim.instB, sim.fluxIntra, sim.Nav, S.visB]
-        ];
-        for (var pj = 0; pj < 3; pj++) {
-          var inst2 = packs[pj][0], fl2 = packs[pj][1], fOff2 = packs[pj][2], vis2 = packs[pj][3];
-          var nv2 = inst2.length / 14;
-          for (var v3 = 0; v3 < nv2; v3++) {
-            var o14 = 14 * v3, o12 = 12 * ni++;
-            needleT[o12] = inst2[o14]; needleT[o12 + 1] = inst2[o14 + 1]; needleT[o12 + 2] = inst2[o14 + 2];
-            var Jx = fl2[3 * (fOff2 + v3)], Jy = fl2[3 * (fOff2 + v3) + 1], Jz = fl2[3 * (fOff2 + v3) + 2];
-            var Jm = Math.sqrt(Jx * Jx + Jy * Jy + Jz * Jz);
-            var len = 0, dx3 = 1, dy3 = 0, dz3 = 0, t0 = 0;
-            if (vis2 && Jm > 1e-5 && gain > 0) {
-              dx3 = Jx / Jm; dy3 = Jy / Jm; dz3 = Jz / Jm;
-              var sx = inst2[o14 + 3] + 1e-9, sy = inst2[o14 + 4] + 1e-9, sz = inst2[o14 + 5] + 1e-9;
-              var ex = dx3 / sx, ey = dy3 / sy, ez = dz3 / sz;
-              t0 = 0.92 / Math.sqrt(ex * ex + ey * ey + ez * ez);
-              len = Math.min(Jm * gain, 0.35);
-              jSum += Jm; jN++;
+      // unified per-void magnetic principal axis (magT), residual spin
+      // quaternion (sim.voidQuat → tmpT.aQuat), flux needles (needleT), and
+      // neighbor-reflection textures (voidPosData/voidColData/voidMagData):
+      // whenever a void has nonzero live flux (Jm > 1e-5), BOTH the magnetic
+      // dipole North pole (+m̂) and its flux needle use the EXACT SAME unit
+      // vector J/|J|, and the ball's residual quaternion spins around m̂ driven
+      // by the surface electric flux/circulation.
+      if (!magT || magT.length !== 4 * total) magT = new Float32Array(4 * total);
+      var vq = sim.voidQuat;
+      var gain = needleMeanJ > 1e-6 ? 0.07 / needleMeanJ : 4.0;
+      var jScaleM = Math.max(needleMeanJ * 0.85, 0.0025);
+      var jSum = 0, jN = 0, ni = 0;
+      var recordTrail = !S.paused && S.needles && S.trails && trailHist;
+      if (recordTrail) trailHead = (trailHead + 1) % TRAIL_N;
+      var packs = [
+        [sim.instI, sim.fluxInter, 0, S.visI, 0],
+        [sim.instA, sim.fluxIntra, 0, S.visA, 1],
+        [sim.instB, sim.fluxIntra, sim.Nav, S.visB, 2]
+      ];
+      for (var pj = 0; pj < 3; pj++) {
+        var inst2 = packs[pj][0], fl2 = packs[pj][1], fOff2 = packs[pj][2], vis2 = packs[pj][3], kind2 = packs[pj][4];
+        var nv2 = inst2.length / 14;
+        for (var v3 = 0; v3 < nv2; v3++) {
+          var o14 = 14 * v3, idxN = ni++, o12 = 12 * idxN, o4m = 4 * idxN, o14g = 14 * idxN;
+          needleT[o12] = inst2[o14]; needleT[o12 + 1] = inst2[o14 + 1]; needleT[o12 + 2] = inst2[o14 + 2];
+          var Jx = fl2[3 * (fOff2 + v3)], Jy = fl2[3 * (fOff2 + v3) + 1], Jz = fl2[3 * (fOff2 + v3) + 2];
+          var Jm = Math.sqrt(Jx * Jx + Jy * Jy + Jz * Jz);
+          var len = 0, dx3 = 0, dy3 = 0, dz3 = 1, t0 = 0, mStr = 0.0;
+          if (Jm > 1e-5) {
+            dx3 = Jx / Jm; dy3 = Jy / Jm; dz3 = Jz / Jm;
+            // 0..1 magnetization + 1..2 overdrive headroom for vivid polar bloom & color play
+            mStr = Math.tanh(Jm / jScaleM) + Math.tanh(Math.max(0, Jm - jScaleM) / (jScaleM * 2.2));
+            if (!S.paused) {
+              // surface electric circulation (tangential swirl / hexagon ring current) + flux spin
+              var circ = kind2 === 0
+                ? (sim.statInter[8 * v3 + 4] + sim.statIntra[12 * v3 + 4])
+                : sim.statIntra[12 * (fOff2 + v3) + 4];
+              var sgn = circ >= 0 ? 1 : -1;
+              var dTh = circ * 24.0 + sgn * Jm * 14.0;
+              if (dTh > 0.30) dTh = 0.30; else if (dTh < -0.30) dTh = -0.30;
+              var half = 0.5 * dTh, sh = Math.sin(half), ch = Math.cos(half);
+              var dqx = dx3 * sh, dqy = dy3 * sh, dqz = dz3 * sh, dqw = ch;
+              var qx = vq[o4m], qy = vq[o4m + 1], qz = vq[o4m + 2], qw = vq[o4m + 3];
+              var nqx = dqw * qx + dqx * qw + dqy * qz - dqz * qy;
+              var nqy = dqw * qy - dqx * qz + dqy * qw + dqz * qx;
+              var nqz = dqw * qz + dqx * qy - dqy * qx + dqz * qw;
+              var nqw = dqw * qw - dqx * qx - dqy * qy - dqz * qz;
+              var ql = Math.sqrt(nqx * nqx + nqy * nqy + nqz * nqz + nqw * nqw) || 1;
+              vq[o4m] = nqx / ql; vq[o4m + 1] = nqy / ql; vq[o4m + 2] = nqz / ql; vq[o4m + 3] = nqw / ql;
             }
-            needleT[o12 + 3] = dx3; needleT[o12 + 4] = dy3; needleT[o12 + 5] = dz3;
-            needleT[o12 + 6] = t0; needleT[o12 + 7] = len;
-            var bN = len > 0 ? Math.min(1, len / 0.07) : 0;
-            needleT[o12 + 8] = 0.45 + 0.55 * bN; needleT[o12 + 9] = 0.8 + 0.2 * bN; needleT[o12 + 10] = 1.0; needleT[o12 + 11] = 0.9;
+            if (vis2) {
+              jSum += Jm; jN++;
+              if (S.needles) {
+                var sx = inst2[o14 + 3] + 1e-9, sy = inst2[o14 + 4] + 1e-9, sz = inst2[o14 + 5] + 1e-9;
+                var ex = dx3 / sx, ey = dy3 / sy, ez = dz3 / sz;
+                t0 = 0.92 / Math.sqrt(ex * ex + ey * ey + ez * ez);
+                len = Math.min(Jm * gain, 0.35);
+              }
+            }
+          } else if (kind2 === 0) {
+            // resting fallback (no needle): structural moiré dipole axis
+            var rxi = sim.statInter[8 * v3], ryi = sim.statInter[8 * v3 + 1];
+            var rli = Math.sqrt(rxi * rxi + ryi * ryi);
+            var sMz = (2.0 * rli - 1.0) * 0.85;
+            var sMl = Math.sqrt(rxi * rxi + ryi * ryi + sMz * sMz) || 1;
+            dx3 = rxi / sMl; dy3 = ryi / sMl; dz3 = sMz / sMl;
+          } else if (kind2 === 2) {
+            dz3 = -1;
+          }
+          // apply persistent residual rotation quaternion to instance buffer
+          tmpT[o14g + 6] = vq[o4m]; tmpT[o14g + 7] = vq[o4m + 1]; tmpT[o14g + 8] = vq[o4m + 2]; tmpT[o14g + 9] = vq[o4m + 3];
+          magT[o4m] = dx3; magT[o4m + 1] = dy3; magT[o4m + 2] = dz3; magT[o4m + 3] = mStr;
+          // pack neighbor-reflection textures (radius = 0 when layer hidden)
+          voidPosData[o4m] = tmpT[o14g]; voidPosData[o4m + 1] = tmpT[o14g + 1]; voidPosData[o4m + 2] = tmpT[o14g + 2]; voidPosData[o4m + 3] = tmpT[o14g + 3];
+          voidColData[o4m] = tmpT[o14g + 10]; voidColData[o4m + 1] = tmpT[o14g + 11]; voidColData[o4m + 2] = tmpT[o14g + 12]; voidColData[o4m + 3] = tmpT[o14g + 13];
+          voidMagData[o4m] = dx3; voidMagData[o4m + 1] = dy3; voidMagData[o4m + 2] = dz3; voidMagData[o4m + 3] = mStr;
+          voidQuatData[o4m] = vq[o4m]; voidQuatData[o4m + 1] = vq[o4m + 1]; voidQuatData[o4m + 2] = vq[o4m + 2]; voidQuatData[o4m + 3] = vq[o4m + 3];
+          needleT[o12 + 3] = dx3; needleT[o12 + 4] = dy3; needleT[o12 + 5] = dz3;
+          needleT[o12 + 6] = t0; needleT[o12 + 7] = len;
+          var bN = len > 0 ? Math.min(1, len / 0.07) : 0;
+          needleT[o12 + 8] = 0.45 + 0.55 * bN; needleT[o12 + 9] = 0.8 + 0.2 * bN; needleT[o12 + 10] = 1.0; needleT[o12 + 11] = 0.9;
+          if (recordTrail) {
+            var thO = (idxN * TRAIL_N + trailHead) * 4;
+            if (len > 1e-4) {
+              var tipR = t0 + len;
+              trailHist[thO]     = inst2[o14] + dx3 * tipR;
+              trailHist[thO + 1] = inst2[o14 + 1] + dy3 * tipR;
+              trailHist[thO + 2] = inst2[o14 + 2] + dz3 * tipR;
+              trailHist[thO + 3] = Math.min(1, 0.35 + 0.65 * bN);
+            } else {
+              trailHist[thO + 3] = 0;
+            }
           }
         }
-        if (jN > 0) needleMeanJ += (jSum / jN - needleMeanJ) * 0.06;
       }
-
-      // cell texture for the mirror primitives: (center.xyz, radius) per void
-      for (var g4 = 0; g4 < total; g4++) {
-        var o14b = 14 * g4, o4b = 4 * g4;
-        cellTexData[o4b] = tmpT[o14b]; cellTexData[o4b + 1] = tmpT[o14b + 1];
-        cellTexData[o4b + 2] = tmpT[o14b + 2]; cellTexData[o4b + 3] = tmpT[o14b + 3];
+      if (jN > 0) needleMeanJ += (jSum / jN - needleMeanJ) * 0.06;
+      if (recordTrail) {
+        var segN = 0, wS = 0, invSpan = 1 / (TRAIL_N - 1);
+        for (var tv = 0; tv < total && segN < MAX_TRAIL_SEGS; tv++) {
+          var vBase = tv * TRAIL_N;
+          var hNow = (vBase + trailHead) * 4;
+          // Only emit trails anchored to a currently active needle tip — never orphaned tails
+          if (trailHist[hNow + 3] <= 0.01) continue;
+          for (var tk = 0; tk < TRAIL_N - 1 && segN < MAX_TRAIL_SEGS; tk++) {
+            var s0 = (vBase + ((trailHead - tk + TRAIL_N) % TRAIL_N)) * 4;
+            var s1 = (vBase + ((trailHead - tk - 1 + TRAIL_N) % TRAIL_N)) * 4;
+            var a0 = trailHist[s0 + 3], a1 = trailHist[s1 + 3];
+            if (a0 <= 0.01 || a1 <= 0.01) break;
+            var x0t = trailHist[s0], y0t = trailHist[s0 + 1], z0t = trailHist[s0 + 2];
+            var x1t = trailHist[s1], y1t = trailHist[s1 + 1], z1t = trailHist[s1 + 2];
+            var dxt = x1t - x0t, dyt = y1t - y0t, dzt = z1t - z0t;
+            var d2t = dxt * dxt + dyt * dyt + dzt * dzt;
+            if (d2t > 0.64) break;          // stop on jump so tail never detaches from needle tip
+            if (d2t < 1e-12) continue;
+            trailSegData[wS++] = x0t; trailSegData[wS++] = y0t; trailSegData[wS++] = z0t; trailSegData[wS++] = a0 * (1 - tk * invSpan);
+            trailSegData[wS++] = x1t; trailSegData[wS++] = y1t; trailSegData[wS++] = z1t; trailSegData[wS++] = a1 * (1 - (tk + 1) * invSpan);
+            segN++;
+          }
+        }
+        nTrailSegs = segN;
+        if (nTrailSegs > 0) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, trailBuf);
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailSegData.subarray(0, nTrailSegs * 8));
+        }
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, tmpT);
+      gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, magT);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, voidPosTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, voidTexW, voidTexH, gl.RGBA, gl.FLOAT, voidPosData);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, voidColTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, voidTexW, voidTexH, gl.RGBA, gl.FLOAT, voidColData);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, voidMagTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, voidTexW, voidTexH, gl.RGBA, gl.FLOAT, voidMagData);
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, voidQuatTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, voidTexW, voidTexH, gl.RGBA, gl.FLOAT, voidQuatData);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, cellTex);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cellTexW, cellTexH, gl.RGBA, gl.FLOAT, cellTexData);
 
       // draw
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearStencil(0);
-      gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       gl.bindVertexArray(vaoBG);
       gl.useProgram(progBG.p);
@@ -1693,48 +2755,52 @@ var CORE = (function () {
 
       if (S.style === 0 || S.style === 2) {          // mirror (disco) pass
         gl.useProgram(progFacet.p);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, voidPosTex);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, voidColTex);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, voidMagTex);
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, bGridTex);
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, voidQuatTex);
+        gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, faceLutTex);
+        gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, faceNTex);
         gl.uniformMatrix4fv(progFacet.u.uVP, false, vp);
         gl.uniform3f(progFacet.u.uCam, eye[0], eye[1], eye[2]);
+        gl.uniform1i(progFacet.u.uPos, 0);
+        gl.uniform1i(progFacet.u.uPosW, posTexW);
+        gl.uniform1i(progFacet.u.uNA, sim.NA);
+        gl.uniform2i(progFacet.u.uGridA, sim.NAx, sim.NAy);
+        gl.uniform4i(progFacet.u.uGridB, sim.NBx, sim.NBy, sim.n_lo, sim.m_lo);
+        gl.uniform1i(progFacet.u.uVoidPos, 1);
+        gl.uniform1i(progFacet.u.uVoidCol, 2);
+        gl.uniform1i(progFacet.u.uVoidMag, 3);
+        gl.uniform1i(progFacet.u.uBGrid, 4);
+        gl.uniform1i(progFacet.u.uVoidQuat, 5);
+        gl.uniform1i(progFacet.u.uFaceLut, 6);
+        gl.uniform1i(progFacet.u.uFaceN, 7);
+        gl.uniform1f(progFacet.u.uFaceD0, faceD0Val);
+        gl.uniform1i(progFacet.u.uVoidW, voidTexW);
+        gl.uniform4i(progFacet.u.uVoidCounts, sim.nvx, sim.nvy, sim.Niv, sim.Nav);
+        gl.uniform3i(progFacet.u.uVisFlags, S.visI ? 1 : 0, S.visA ? 1 : 0, S.visB ? 1 : 0);
+        gl.uniform2f(progFacet.u.uPivot, sim.px0, sim.py0);
+        gl.uniform2f(progFacet.u.uTwistCS, Math.cos(sim.theta), Math.sin(sim.theta));
+        gl.uniform2f(progFacet.u.uWinC0, sim.c0[0], sim.c0[1]);
+        gl.uniform2f(progFacet.u.uWinE1, sim.e1[0], sim.e1[1]);
+        gl.uniform2f(progFacet.u.uWinE2, sim.e2[0], sim.e2[1]);
+        gl.uniform1f(progFacet.u.uWinDet, sim.det);
+        gl.uniform1f(progFacet.u.uDnm, C.D_NM);
+        gl.uniform1f(progFacet.u.uZA, 0.0);
+        gl.uniform1f(progFacet.u.uZB, (C.GAP0 + 0.5 * C.DELTA) * C.D_NM * S.zzx);
+        gl.uniform1f(progFacet.u.uGapScale, C.GAP0 * C.D_NM * S.zzx);
+        gl.uniform1f(progFacet.u.uBondHalfW, 0.048 * (0.5 + 0.25 * S.bondPx));
+        var effMagMix = (S.mode === 7 || S.surfMode === 1) ? 1.0 : (S.magGrad ? 0.78 : 0.0);
+        gl.uniform1i(progFacet.u.uSurfMode, S.surfMode);
+        gl.uniform1f(progFacet.u.uMagMix, effMagMix);
+        gl.uniform1i(progFacet.u.uMagPal, S.magPal);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
         gl.bindVertexArray(vaoFacet);
-        gl.enable(gl.STENCIL_TEST);
-        gl.stencilFunc(gl.ALWAYS, 1, 0xFF);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, nFacetVerts, total);
-        gl.disable(gl.STENCIL_TEST);
-        // real mirror primitives: virtual images of the surrounding bonds and
-        // atoms in each void's convex mirror, clipped to the facet region
-        gl.enable(gl.STENCIL_TEST);
-        gl.stencilFunc(gl.EQUAL, 1, 0xFF);
-        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-        gl.disable(gl.DEPTH_TEST);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cellTex);
-        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, facetLutTex);
-        gl.useProgram(progImgBond.p);
-        gl.uniformMatrix4fv(progImgBond.u.uVP, false, vp);
-        gl.uniform1i(progImgBond.u.uPos, 0);
-        gl.uniform1i(progImgBond.u.uCell, 1);
-        gl.uniform1i(progImgBond.u.uLut, 2);
-        gl.uniform1i(progImgBond.u.uPosW, posTexW);
-        gl.uniform1i(progImgBond.u.uCellW, cellTexW);
-        gl.uniform3f(progImgBond.u.uCam, eye[0], eye[1], eye[2]);
-        gl.uniform2f(progImgBond.u.uRes, canvas.width, canvas.height);
-        gl.uniform1f(progImgBond.u.uPx, 1.2);
-        gl.bindVertexArray(vaoImgBond);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nImgBonds);
-        gl.useProgram(progImgAtom.p);
-        gl.uniformMatrix4fv(progImgAtom.u.uVP, false, vp);
-        gl.uniform1i(progImgAtom.u.uPos, 0);
-        gl.uniform1i(progImgAtom.u.uCell, 1);
-        gl.uniform1i(progImgAtom.u.uLut, 2);
-        gl.uniform1i(progImgAtom.u.uPosW, posTexW);
-        gl.uniform1i(progImgAtom.u.uCellW, cellTexW);
-        gl.uniform3f(progImgAtom.u.uCam, eye[0], eye[1], eye[2]);
-        gl.uniform1f(progImgAtom.u.uPx, canvas.height * 0.011);
-        gl.bindVertexArray(vaoImgAtom);
-        gl.drawArraysInstanced(gl.POINTS, 0, 1, nImgPoints);
-        gl.enable(gl.DEPTH_TEST);
-        gl.disable(gl.STENCIL_TEST);
+        gl.disable(gl.CULL_FACE);
         gl.activeTexture(gl.TEXTURE0);
       }
       if (S.bonds) {                                  // legacy per-atom bonds — thickened lines
@@ -1762,6 +2828,9 @@ var CORE = (function () {
       if (S.style === 1 || S.style === 2) {          // wire + glints
         gl.useProgram(progWire.p);
         gl.uniformMatrix4fv(progWire.u.uVP, false, vp);
+        var effMagMixW = (S.mode === 7 || S.surfMode === 1) ? 1.0 : (S.magGrad ? 0.78 : 0.0);
+        gl.uniform1f(progWire.u.uMagMix, effMagMixW);
+        gl.uniform1i(progWire.u.uMagPal, S.magPal);
         gl.bindVertexArray(vaoWire);
         gl.drawElementsInstanced(gl.LINES, nWireIdx, gl.UNSIGNED_SHORT, 0, total);
         gl.useProgram(progGlint.p);
@@ -1770,7 +2839,19 @@ var CORE = (function () {
         gl.bindVertexArray(vaoGlint);
         gl.drawArraysInstanced(gl.POINTS, 0, nGlintVerts, total);
       }
-      if (S.needles) {                                 // flux needles
+      if (S.needles) {                                 // flux needles + tip trails
+        if (S.trails && nTrailSegs > 0) {
+          gl.useProgram(progTrail.p);
+          gl.uniformMatrix4fv(progTrail.u.uVP, false, vp);
+          gl.uniform2f(progTrail.u.uRes, canvas.width, canvas.height);
+          gl.uniform1f(progTrail.u.uPx, 1.8);
+          gl.depthMask(false);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.bindVertexArray(vaoTrail);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nTrailSegs);
+          gl.depthMask(true);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        }
         gl.useProgram(progNeedle.p);
         gl.uniformMatrix4fv(progNeedle.u.uVP, false, vp);
         gl.uniform2f(progNeedle.u.uRes, canvas.width, canvas.height);
@@ -1779,6 +2860,29 @@ var CORE = (function () {
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, needleT);
         gl.bindVertexArray(vaoNeedle);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, total);
+      }
+      if (sim.pulses && sim.pulses.length > 0) {       // fs laser optical pulse overlay
+        gl.useProgram(progLaser.p);
+        gl.uniformMatrix4fv(progLaser.u.uVP, false, vp);
+        gl.depthMask(false);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.bindVertexArray(vaoBG);
+        var zLaser = (C.GAP0 + C.DELTA * 0.65) * C.D_NM * S.zzx + 0.08;
+        for (var li2 = 0; li2 < sim.pulses.length; li2++) {
+          var lp2 = sim.pulses[li2];
+          var pxL = (lp2.x + lp2.vgx * lp2.t) * C.D_NM;
+          var pyL = (lp2.y + lp2.vgy * lp2.t) * C.D_NM;
+          var radL = Math.min(lp2.sigma * C.D_NM * 3.5, 45.0);
+          gl.uniform3f(progLaser.u.uCenter, pxL, pyL, zLaser);
+          gl.uniform1f(progLaser.u.uRadius, radL);
+          gl.uniform1f(progLaser.u.uAge, lp2.age / lp2.maxAge);
+          gl.uniform1f(progLaser.u.uOam, lp2.oam);
+          gl.uniform1f(progLaser.u.uPhase, lp2.omega * lp2.t);
+          gl.uniform1f(progLaser.u.uKind, lp2.kind === 'cool' ? 1.0 : 0.0);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+        gl.depthMask(true);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       }
       if (S.probe >= 0) {                            // selection highlight
         var arr2 = S.probeType === 0 ? sim.instI : S.probeType === 1 ? sim.instA : sim.instB;
@@ -1810,22 +2914,22 @@ var CORE = (function () {
       '⟨area⟩ <b>' + (st.aMean || 0).toFixed(3) + '</b> ± ' + (st.aStd || 0).toFixed(3) + ' d² · ⟨asp⟩ ' + (st.aspMean || 0).toFixed(3) + ' · ⟨r_z⟩ ' + (st.rzMean || 0).toFixed(3) + ' d<br>' +
       '⟨|reg|⟩ <b>' + (st.regMean || 0).toFixed(3) + '</b> d · AA ' + ((st.aaFrac || 0) * 100).toFixed(1) + '% · AB ' + ((st.abFrac || 0) * 100).toFixed(1) + '%<br>' +
       'bands |a₀| ' + (st.p ? st.p[0].toFixed(3) : '') + ' |a₁| ' + (st.p ? st.p[1].toFixed(3) : '') + ' |a₂| ' + (st.p ? st.p[2].toFixed(3) : '') + ' |a₃| ' + (st.p ? st.p[3].toFixed(3) : '') + '<br>' +
-      '<b>' + fpsEma.toFixed(0) + '</b> fps' + (S.paused ? ' · PAUSED' : '');
+      '<b>' + fpsEma.toFixed(0) + '</b> fps' + (sim.pulses.length ? ' · <b style="color:#7fd4ff">LASER ×' + sim.pulses.length + '</b>' : '') + (S.paused ? ' · PAUSED' : '');
   }
 
   // ── plots ─────────────────────────────────────────────────────────────
   var rdfC = document.getElementById('rdfc').getContext('2d');
   var histC = document.getElementById('histc').getContext('2d');
-  document.getElementById('rdftype').onchange = function () { rdfEMA = null; };
-  document.getElementById('histtype').onchange = function () { histEMA = null; };
+  document.getElementById('rdftype').onchange = function () { rdfEMA = null; drawPlots(); };
+  document.getElementById('histtype').onchange = function () { histEMA = null; drawPlots(); };
 
   function drawPlots() {
     var sim = S.sim, i;
     var which = +document.getElementById('rdftype').value;
     var bins = 60, rmax = 1.05;
     var g = C.computeRDF(sim, which, bins, rmax);
-    if (!rdfEMA || rdfEMA.length !== bins) rdfEMA = new Float32Array(bins);
-    for (i = 0; i < bins; i++) rdfEMA[i] += (g[i] - rdfEMA[i]) * 0.25;
+    if (!rdfEMA || rdfEMA.length !== bins) rdfEMA = new Float32Array(g);
+    else for (i = 0; i < bins; i++) rdfEMA[i] += (g[i] - rdfEMA[i]) * 0.35;
     var ctx = rdfC, W = 252, H = 110;
     ctx.clearRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(90,120,160,0.25)';
@@ -1837,16 +2941,27 @@ var CORE = (function () {
       if (x < W - 4) { ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x, H - 8); ctx.stroke(); }
     });
     ctx.setLineDash([]);
-    ctx.strokeStyle = '#5fd7ff'; ctx.lineWidth = 1.4; ctx.beginPath();
+    var rdfCols = ['#5fd7ff', '#ffaa55', '#ff6fa8', '#6ef0a8'];
+    var rdfLabels = ['g_AA(r)', 'g_BB(r)', 'g_open(r)', 'g_AB(r)'];
+    ctx.strokeStyle = rdfCols[which] || '#5fd7ff'; ctx.lineWidth = 1.5; ctx.beginPath();
     var gmax = 0; for (i = 0; i < bins; i++) gmax = Math.max(gmax, rdfEMA[i]);
-    gmax = Math.max(gmax, 1.2);
+    gmax = Math.max(gmax, 1.5);
     for (i = 0; i < bins; i++) {
       var x0 = 24 + (W - 32) * (i + 0.5) / bins, y0 = H - 8 - (H - 20) * Math.min(rdfEMA[i], gmax) / gmax;
       if (i === 0) ctx.moveTo(x0, y0); else ctx.lineTo(x0, y0);
     }
     ctx.stroke();
-    ctx.fillStyle = '#6d7f96'; ctx.font = '8px monospace';
-    ctx.fillText('g(r)', 26, 14); ctx.fillText('r [nm]', W - 32, H - 1);
+    // g = 1 ideal-gas reference line
+    if (gmax > 1.0) {
+      var y1 = H - 8 - (H - 20) * (1.0 / gmax);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(24, y1); ctx.lineTo(W - 4, y1); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = rdfCols[which] || '#6d7f96'; ctx.font = '8px monospace';
+    ctx.fillText(rdfLabels[which] + ' max ' + gmax.toFixed(1), 26, 12);
+    ctx.fillStyle = '#6d7f96';
+    ctx.fillText('r [nm]', W - 32, H - 1);
     ctx.fillText('0', 22, H - 1); ctx.fillText(rmax.toFixed(1), W - 16, H - 1);
     // histogram
     var hw = +document.getElementById('histtype').value;
