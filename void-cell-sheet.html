@@ -2362,7 +2362,7 @@ var CORE = (function () {
   }
 
   // ── camera ───────────────────────────────────────────────────────────
-  var cam = { yaw: -5 * Math.PI / 6, pitch: 1.441, dist: 87, target: [0, 0, 0] };
+  var cam = { yaw: -5 * Math.PI / 6, pitch: 1.05, dist: 87, target: [0, 0, 0] };
   function fitCamera() {
     var sim = S.sim;
     var w = (sim.winMaxX - sim.winMinX) * C.D_NM, h = (sim.winMaxY - sim.winMinY) * C.D_NM;
@@ -2370,7 +2370,7 @@ var CORE = (function () {
     cam.target = [cx, cy, C.GAP0 * 0.5 * C.D_NM * S.zzx];
     cam.dist = Math.max(w, h) * 1.35 + 8;
     cam.yaw = Math.atan2(h, w) - Math.PI;
-    cam.pitch = 1.441;
+    cam.pitch = 1.05;   // tilted (~60° elevation) so the void balls overlap in depth
   }
   function camEye() {
     var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -2859,6 +2859,12 @@ var CORE = (function () {
         // its full light while the glass factor only opens the channel
         // to the background — see-through without darkening
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        // TRANSPARENCY DEPTH: with the glass open, the cells must not write
+        // depth — otherwise balls drawn after a nearer translucent ball are
+        // depth-culled and never show through it. All cells composite over
+        // each other (premultiplied energy-preserving blend), and the
+        // sheets/bonds behind shine through.
+        if (S.glassK > 0.001) { gl.depthMask(false); }
         gl.useProgram(progFacet.p);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, voidPosTex);
@@ -2911,6 +2917,7 @@ var CORE = (function () {
         gl.disable(gl.CULL_FACE);
         gl.activeTexture(gl.TEXTURE0);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // restore standard blending
+        gl.depthMask(true);                                    // restore depth writes
       }
       if (S.bonds) {                                  // legacy per-atom bonds — thickened lines
         gl.useProgram(progBond.p);
