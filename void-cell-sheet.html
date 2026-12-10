@@ -51,9 +51,10 @@
   pinned at the cell vertices. Alternatively — select it in the CELL section —
   the cells render as C60 FULLERENES: the truncated icosahedron itself (12
   pentagon + 20 hexagon mirror panels, 60 carbon-vertex glints, grout seams
-  along the 90 fullerene bonds — the soccer-ball look), or as SPIKEY — the
+  along the 90 fullerene bonds — the soccer-ball look), as SPIKEY — the
   rhombic hexecontahedron (60 golden rhombi, nonconvex; the Wolfram mascot,
-  ported from the dome-mapper foldable geometry).
+  ported from the dome-mapper foldable geometry), or as its convex little
+  brother, the rhombic triacontahedron (30 golden rhombi).
 
   Sheet physics: two spring-bonded honeycomb mass-point layers (bending
   via a two-pass discrete bi-Laplacian → quadratic flexural dispersion),
@@ -187,6 +188,7 @@
     <option value="rhombicosidodecahedron" selected>deltoidal hexecontahedron (60 kites)</option>
     <option value="truncated-icosahedron">C₆₀ fullerene (truncated icosahedron)</option>
     <option value="rhombic-hexecontahedron">Spikey — rhombic hexecontahedron (60 golden rhombi)</option>
+    <option value="rhombic-triacontahedron">rhombic triacontahedron (30 golden rhombi)</option>
   </select></div>
   <div class="row">
     <div class="seg" id="styleseg">
@@ -407,6 +409,28 @@ var CORE = (function () {
     verts.forEach(function (p) { var r = vlen(p); if (r > rmax2) rmax2 = r; });
     verts.forEach(function (p) { p[0] /= rmax2; p[1] /= rmax2; p[2] /= rmax2; });
     return { verts: verts, faces: faces };
+  }
+
+  // RHOMBIC TRIACONTAHEDRON — 30 congruent golden rhombi, CONVEX (the
+  // dome-mapper foldable geometry "Rhombic-30"): the Catalan dual of the
+  // icosidodecahedron. Built through the same polar-dual pipeline as the
+  // deltoidal hexecontahedron, one rectification step earlier — the
+  // icosidodecahedron's 30 vertices are the icosahedron edge midpoints.
+  function rhombicTriaconta() {
+    var PHI = (1 + Math.sqrt(5)) / 2, s1, s2, a, b;
+    var ico = [];
+    for (s1 = -1; s1 <= 1; s1 += 2) for (s2 = -1; s2 <= 1; s2 += 2) {
+      ico.push([0, s1, s2 * PHI]);
+      ico.push([s1, s2 * PHI, 0]);
+      ico.push([s2 * PHI, 0, s1]);
+    }
+    var mid = [];
+    for (a = 0; a < 12; a++) for (b = a + 1; b < 12; b++) {
+      var dx = ico[a][0] - ico[b][0], dy = ico[a][1] - ico[b][1], dz = ico[a][2] - ico[b][2];
+      if (Math.abs(Math.sqrt(dx * dx + dy * dy + dz * dz) - 2) > 1e-6) continue;   // icosa edge (length 2)
+      mid.push(vnorm([ico[a][0] + ico[b][0], ico[a][1] + ico[b][1], ico[a][2] + ico[b][2]]));
+    }
+    return dualSolid(mid);   // polar dual → 30 golden rhombi, circumradius 1
   }
 
   // find all faces of the convex hull: every supporting plane with ≥3 members
@@ -1459,7 +1483,7 @@ var CORE = (function () {
 
   return {
     D_NM: D_NM, SQ3: SQ3, GAP0: GAP0, DELTA: DELTA, P: P,
-    archimedean: archimedean, truncatedIcosa: truncatedIcosa, rhombicHexecont: rhombicHexecont, findFaces: findFaces, dualSolid: dualSolid, buildCellMesh: buildCellMesh,
+    archimedean: archimedean, truncatedIcosa: truncatedIcosa, rhombicHexecont: rhombicHexecont, rhombicTriaconta: rhombicTriaconta, findFaces: findFaces, dualSolid: dualSolid, buildCellMesh: buildCellMesh,
     createSim: createSim, stepPhysics: stepPhysics, applyPush: applyPush,
     fireLaser: fireLaser, fireCoolPulse: fireCoolPulse, bandEnergyEv: bandEnergyEv, groupVelNmFs: groupVelNmFs,
     updateVoids: updateVoids, computeRDF: computeRDF, computeHist: computeHist,
@@ -2214,7 +2238,9 @@ var CORE = (function () {
       ? (function () { var V = C.truncatedIcosa(); return { verts: V, faces: C.findFaces(V).map(function (fc) { return fc.idx; }) }; })()
       : S.solidName === 'rhombic-hexecontahedron'
         ? C.rhombicHexecont()
-        : C.dualSolid(C.archimedean(S.solidName));
+        : S.solidName === 'rhombic-triacontahedron'
+          ? C.rhombicTriaconta()
+          : C.dualSolid(C.archimedean(S.solidName));
     var mesh = C.buildCellMesh(solid, S.subdiv);
     if (unitWirePos) { gl.deleteBuffer(unitWirePos); gl.deleteBuffer(unitWireIdx); gl.deleteBuffer(unitFacet); gl.deleteBuffer(unitGlintPos); }
     if (vaoWire) { gl.deleteVertexArray(vaoWire); gl.deleteVertexArray(vaoFacet); gl.deleteVertexArray(vaoGlint); gl.deleteVertexArray(vaoSel); }
