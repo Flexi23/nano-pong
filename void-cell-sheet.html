@@ -1448,7 +1448,7 @@ var CORE = (function () {
   ].join('\n');
   var fsCellWire = '#version 300 es\nprecision highp float;in vec4 vColor;out vec4 o;void main(){o=vColor;}';
 
-  var vsCellFacet = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aCenter;\nlayout(location=3) in vec3 aScale;\nlayout(location=4) in vec4 aQuat;\nlayout(location=5) in vec4 aColor;\nlayout(location=6) in vec4 aMag;\nlayout(location=7) in vec4 aEdge;\nuniform mat4 uVP;uniform vec3 uCam;\nout vec3 vN;out vec3 vW;out vec3 vDir;out vec3 vLocal;out vec4 vColor;out vec4 vMag;out vec4 vEdge;flat out int vId;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);vN=normalize(qrot(aQuat,aNormal/aScale));vDir=qrot(aQuat,aVert);vLocal=aVert;gl_Position=uVP*vec4(w,1.0);vW=w;vColor=aColor;vMag=aMag;vEdge=aEdge;vId=gl_InstanceID;}';
+  var vsCellFacet = '#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aVert;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aCenter;\nlayout(location=3) in vec3 aScale;\nlayout(location=4) in vec4 aQuat;\nlayout(location=5) in vec4 aColor;\nlayout(location=6) in vec4 aMag;\nlayout(location=7) in vec4 aEdge;\nlayout(location=8) in float aIdF;\nuniform mat4 uVP;uniform vec3 uCam;uniform float uSorted;\nout vec3 vN;out vec3 vW;out vec3 vDir;out vec3 vLocal;out vec4 vColor;out vec4 vMag;out vec4 vEdge;flat out int vId;\n' + qrotGLSL + '\nvoid main(){vec3 w=aCenter+qrot(aQuat,aVert*aScale);vN=normalize(qrot(aQuat,aNormal/aScale));vDir=qrot(aQuat,aVert);vLocal=aVert;gl_Position=uVP*vec4(w,1.0);vW=w;vColor=aColor;vMag=aMag;vEdge=aEdge;vId=uSorted>0.5?int(aIdF+0.5):gl_InstanceID;}';
   // Exact per-pixel planar-mirror reflection of both graphene honeycomb bond
   // lattices (Layer A + twisted Layer B) AND faceted 60-kite neighboring void
   // balls (with their own spinning kite edges) in each flat kite facet of the
@@ -2100,6 +2100,7 @@ var CORE = (function () {
   var vaoBondsA = null, vaoBondsB = null, nBondsA = 0, nBondsB = 0;
   var vaoWire = null, vaoFacet = null, vaoGlint = null, vaoSel = null, vaoNeedle = null, vaoTrail = null;
   var instBuf = null, magBuf = null, magT = null, unitWirePos = null, unitWireIdx = null, unitFacet = null, unitGlintPos = null;
+  var instBufS = null, magBufS = null, vaoFacetS = null;   // back-to-front sorted instances
   var needleBuf = null, needleT = null, needleGain = 0, needleMeanJ = 0;
   var TRAIL_N = 14, MAX_TRAIL_SEGS = 285000;
   var trailBuf = null, trailHist = null, trailSegData = null, trailHead = 0, nTrailSegs = 0;
@@ -2175,7 +2176,7 @@ var CORE = (function () {
     gl.bindBuffer(gl.ARRAY_BUFFER, unitGlintPos);
     gl.bufferData(gl.ARRAY_BUFFER, mesh.glintPos, gl.STATIC_DRAW);
     nGlintVerts = mesh.glintPos.length / 3;
-    // wire VAO: aVert(0) + instances(1..4)
+    // wire VAO: aVert(0) + instances(1..4) — CANONICAL order (depth-tested lines)
     vaoWire = gl.createVertexArray();
     gl.bindVertexArray(vaoWire);
     gl.bindBuffer(gl.ARRAY_BUFFER, unitWirePos);
@@ -2191,6 +2192,7 @@ var CORE = (function () {
     gl.vertexAttribDivisor(5, 1);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, unitWireIdx);
     // facet VAO: aVert(0) aNormal(1) aEdge(7) + instances(2..5) + aMag(6)
+    // — CANONICAL order (used when the glass is closed; vId = gl_InstanceID)
     vaoFacet = gl.createVertexArray();
     gl.bindVertexArray(vaoFacet);
     gl.bindBuffer(gl.ARRAY_BUFFER, unitFacet);
@@ -2206,7 +2208,27 @@ var CORE = (function () {
     gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
     gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 0, 0);
     gl.vertexAttribDivisor(6, 1);
-    // glint VAO: aVert(0) + instances(1..4)
+    // SORTED facet VAO: same layout but 15-float instances from instBufS
+    // carrying the TRUE void index in slot 15 (aIdF@8) — the back-to-front
+    // painter order for the glass compositing
+    vaoFacetS = gl.createVertexArray();
+    gl.bindVertexArray(vaoFacetS);
+    gl.bindBuffer(gl.ARRAY_BUFFER, unitFacet);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 40, 24);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBufS);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 60, 0);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 60, 12);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 60, 24);
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 60, 40);
+    gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, 60, 56);
+    gl.vertexAttribDivisor(2, 1); gl.vertexAttribDivisor(3, 1); gl.vertexAttribDivisor(4, 1); gl.vertexAttribDivisor(5, 1);
+    gl.vertexAttribDivisor(8, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, magBufS);
+    gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(6, 1);
+    // glint VAO: aVert(0) + instances(1..4) — CANONICAL order
     vaoGlint = gl.createVertexArray();
     gl.bindVertexArray(vaoGlint);
     gl.bindBuffer(gl.ARRAY_BUFFER, unitGlintPos);
@@ -2244,9 +2266,17 @@ var CORE = (function () {
     instBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, 14 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
+    if (instBufS) gl.deleteBuffer(instBufS);
+    instBufS = gl.createBuffer();   // sorted (15-float stride, carries the true void index)
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBufS);
+    gl.bufferData(gl.ARRAY_BUFFER, 15 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
     if (magBuf) gl.deleteBuffer(magBuf);
     magBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, 4 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
+    if (magBufS) gl.deleteBuffer(magBufS);
+    magBufS = gl.createBuffer();    // sorted twin of magBuf
+    gl.bindBuffer(gl.ARRAY_BUFFER, magBufS);
     gl.bufferData(gl.ARRAY_BUFFER, 4 * 4 * (sim.Nav + sim.Niv + sim.Nbv), gl.DYNAMIC_DRAW);
     magT = new Float32Array(4 * (sim.Nav + sim.Niv + sim.Nbv));
     var quadBuf = null;
@@ -2646,6 +2676,7 @@ var CORE = (function () {
   // ── render loop ──────────────────────────────────────────────────────
   var lastT = performance.now(), fpsEma = 60, lastAutoPulseT = 0;
   var rdfEMA = null, histEMA = null, plotFrame = 0, tmpT = null;
+  var tmpS = null, magS = null, ord = null, dep = null, cnt = null;   // back-to-front instance sort
 
   function zeroScale(arr) { for (var i = 3; i < arr.length; i += 14) { arr[i] = 0; arr[i + 1] = 0; arr[i + 2] = 0; arr[i + 13] = 0; } }
 
@@ -2827,6 +2858,49 @@ var CORE = (function () {
           gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailSegData.subarray(0, nTrailSegs * 8));
         }
       }
+      var glassOn = S.glassK > 0.001;
+      if (glassOn) {
+        // ── back-to-front instance order (painter's algorithm for the glass
+        //    compositing): counting sort of the voids by camera depth, far →
+        //    near. Each scattered instance carries its TRUE void index in
+        //    slot 15 (the facet shader reads it as vId — the reflection
+        //    textures stay in canonical grid order). ──
+        if (!tmpS || tmpS.length !== 15 * total) {
+          tmpS = new Float32Array(15 * total);
+          magS = new Float32Array(4 * total);
+          ord = new Int32Array(total);
+          dep = new Float32Array(total);
+          cnt = new Int32Array(1025);
+        }
+        var eyeS = camEye();
+        var fxS = cam.target[0] - eyeS[0], fyS = cam.target[1] - eyeS[1], fzS = cam.target[2] - eyeS[2];
+        var flS = Math.sqrt(fxS * fxS + fyS * fyS + fzS * fzS) || 1; fxS /= flS; fyS /= flS; fzS /= flS;
+        var dMin = 1e30, dMax = -1e30, v9;
+        for (v9 = 0; v9 < total; v9++) {
+          var oC9 = 14 * v9;
+          var dv9 = (tmpT[oC9] - eyeS[0]) * fxS + (tmpT[oC9 + 1] - eyeS[1]) * fyS + (tmpT[oC9 + 2] - eyeS[2]) * fzS;
+          dep[v9] = dv9;
+          if (dv9 < dMin) dMin = dv9; if (dv9 > dMax) dMax = dv9;
+        }
+        var scB = 1023 / Math.max(1e-9, dMax - dMin);
+        cnt.fill(0);
+        for (v9 = 0; v9 < total; v9++) cnt[(((dMax - dep[v9]) * scB) | 0) + 1]++;
+        for (v9 = 0; v9 < 1024; v9++) cnt[v9 + 1] += cnt[v9];
+        for (v9 = 0; v9 < total; v9++) ord[cnt[((dMax - dep[v9]) * scB) | 0]++] = v9;
+        for (var p9 = 0; p9 < total; p9++) {
+          var src9 = ord[p9], oSrc = 14 * src9, oDst = 15 * p9, oM = 4 * src9, oMd = 4 * p9;
+          tmpS[oDst] = tmpT[oSrc]; tmpS[oDst + 1] = tmpT[oSrc + 1]; tmpS[oDst + 2] = tmpT[oSrc + 2];
+          tmpS[oDst + 3] = tmpT[oSrc + 3]; tmpS[oDst + 4] = tmpT[oSrc + 4]; tmpS[oDst + 5] = tmpT[oSrc + 5];
+          tmpS[oDst + 6] = tmpT[oSrc + 6]; tmpS[oDst + 7] = tmpT[oSrc + 7]; tmpS[oDst + 8] = tmpT[oSrc + 8]; tmpS[oDst + 9] = tmpT[oSrc + 9];
+          tmpS[oDst + 10] = tmpT[oSrc + 10]; tmpS[oDst + 11] = tmpT[oSrc + 11]; tmpS[oDst + 12] = tmpT[oSrc + 12]; tmpS[oDst + 13] = tmpT[oSrc + 13];
+          tmpS[oDst + 14] = src9;
+          magS[oMd] = magT[oM]; magS[oMd + 1] = magT[oM + 1]; magS[oMd + 2] = magT[oM + 2]; magS[oMd + 3] = magT[oM + 3];
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, instBufS);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, tmpS);
+        gl.bindBuffer(gl.ARRAY_BUFFER, magBufS);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, magS);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, tmpT);
       gl.bindBuffer(gl.ARRAY_BUFFER, magBuf);
@@ -2912,7 +2986,8 @@ var CORE = (function () {
         gl.uniform1f(progFacet.u.uGlassK, S.glassK);
         gl.enable(gl.CULL_FACE);
         gl.cullFace(gl.BACK);
-        gl.bindVertexArray(vaoFacet);
+        gl.uniform1f(progFacet.u.uSorted, glassOn ? 1 : 0);
+        gl.bindVertexArray(glassOn ? vaoFacetS : vaoFacet);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, nFacetVerts, total);
         gl.disable(gl.CULL_FACE);
         gl.activeTexture(gl.TEXTURE0);
