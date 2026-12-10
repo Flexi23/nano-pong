@@ -184,6 +184,7 @@
   <div class="row"><select id="cellgeom" style="flex:1">
     <option value="rhombicosidodecahedron" selected>deltoidal hexecontahedron (60 kites)</option>
     <option value="truncated-icosahedron">C₆₀ fullerene (truncated icosahedron)</option>
+    <option value="rhombic-hexecontahedron">rhombic hexecontahedron (60 golden rhombi)</option>
   </select></div>
   <div class="row">
     <div class="seg" id="styleseg">
@@ -307,6 +308,103 @@ var CORE = (function () {
     V.forEach(function (p) { var r = vlen(p); if (r > rmax) rmax = r; });
     V.forEach(function (p) { p[0] /= rmax; p[1] /= rmax; p[2] /= rmax; });
     return V;
+  }
+
+  // RHOMBIC HEXECONTAHEDRON — 60 congruent golden rhombi (nonconvex; ported
+  // verbatim from the dome-mapper foldable geometry): each rhombus spans a
+  // dodecahedron vertex (scaled), the two adjacent dodeca edge midpoints
+  // and the pentagon center — the star-like stellation of the rhombic
+  // triacontahedron. Returns { verts, faces } directly (no convex-hull face
+  // finding — the solid is NONCONVEX; the rhombi are 4-gons and ride the
+  // kite path of buildCellMesh: grout + bevels work out of the box).
+  function rhombicHexecont() {
+    var PHI = (1 + Math.sqrt(5)) / 2, i, a, b, c;
+    var ico = [];
+    for (var s1 = -1; s1 <= 1; s1 += 2) for (var s2 = -1; s2 <= 1; s2 += 2) {
+      ico.push(vnorm([0, s1, s2 * PHI]));
+      ico.push(vnorm([s1, s2 * PHI, 0]));
+      ico.push(vnorm([s2 * PHI, 0, s1]));
+    }
+    var edgeDot = 1 / Math.sqrt(5);
+    var adj = [];
+    for (i = 0; i < 12; i++) adj.push([]);
+    for (a = 0; a < 12; a++) for (b = a + 1; b < 12; b++) {
+      if (Math.abs(vdot(ico[a], ico[b]) - edgeDot) < 1e-9) { adj[a].push(b); adj[b].push(a); }
+    }
+    var icoFaces = [];
+    for (a = 0; a < 12; a++) for (var j = 0; j < adj[a].length; j++) {
+      b = adj[a][j]; if (b <= a) continue;
+      for (var k = 0; k < adj[b].length; k++) {
+        c = adj[b][k]; if (c <= b || adj[a].indexOf(c) < 0) continue;
+        icoFaces.push([a, b, c]);
+      }
+    }
+    var dodeca = icoFaces.map(function (f) {
+      return vnorm([ico[f[0]][0] + ico[f[1]][0] + ico[f[2]][0],
+                    ico[f[0]][1] + ico[f[1]][1] + ico[f[2]][1],
+                    ico[f[0]][2] + ico[f[1]][2] + ico[f[2]][2]]);
+    });
+    // pentagon around each icosa VERTEX: its 5 incident faces, sorted around the axis
+    var dodecaFaces = [];
+    for (var v = 0; v < 12; v++) {
+      var axis = ico[v];
+      var ref = Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      var eu = vnorm(vcross(axis, ref)), ew = vcross(axis, eu);
+      var inc = [];
+      for (var fi = 0; fi < icoFaces.length; fi++) if (icoFaces[fi].indexOf(v) >= 0) inc.push(fi);
+      inc.sort(function (p, q) {
+        var dp = vdot(dodeca[p], axis), dq = vdot(dodeca[q], axis);
+        var pa = [dodeca[p][0] - axis[0] * dp, dodeca[p][1] - axis[1] * dp, dodeca[p][2] - axis[2] * dp];
+        var pb = [dodeca[q][0] - axis[0] * dq, dodeca[q][1] - axis[1] * dq, dodeca[q][2] - axis[2] * dq];
+        return Math.atan2(vdot(pa, ew), vdot(pa, eu)) - Math.atan2(vdot(pb, ew), vdot(pb, eu));
+      });
+      dodecaFaces.push(inc);
+    }
+    var edgeMap = {}, dodecaEdges = [];
+    function addDodecaEdge(a2, b2) {
+      var key = Math.min(a2, b2) + '-' + Math.max(a2, b2);
+      if (edgeMap[key] === undefined) { edgeMap[key] = dodecaEdges.length; dodecaEdges.push([Math.min(a2, b2), Math.max(a2, b2)]); }
+      return edgeMap[key];
+    }
+    for (i = 0; i < 12; i++) for (var k2 = 0; k2 < 5; k2++) addDodecaEdge(dodecaFaces[i][k2], dodecaFaces[i][(k2 + 1) % 5]);
+    // the rhombus plane through (vertex·outerScale, edge midpoints) fixes the pentagon-center radius
+    var outerScale = (PHI + 1) / 2;
+    var ff = dodecaFaces[0], fv = ff[0];
+    var outer = [dodeca[fv][0] * outerScale, dodeca[fv][1] * outerScale, dodeca[fv][2] * outerScale];
+    var nextM = [(dodeca[fv][0] + dodeca[ff[1]][0]) * 0.5, (dodeca[fv][1] + dodeca[ff[1]][1]) * 0.5, (dodeca[fv][2] + dodeca[ff[1]][2]) * 0.5];
+    var prevM = [(dodeca[fv][0] + dodeca[ff[4]][0]) * 0.5, (dodeca[fv][1] + dodeca[ff[4]][1]) * 0.5, (dodeca[fv][2] + dodeca[ff[4]][2]) * 0.5];
+    var cn = vcross(vsub(nextM, outer), vsub(prevM, outer));
+    var faceCenterRadius = vdot(cn, outer) / vdot(cn, ico[0]);
+    var verts = dodeca.map(function (p) { return [p[0] * outerScale, p[1] * outerScale, p[2] * outerScale]; });
+    var faceCenterBase = verts.length;
+    for (i = 0; i < 12; i++) verts.push([ico[i][0] * faceCenterRadius, ico[i][1] * faceCenterRadius, ico[i][2] * faceCenterRadius]);
+    var edgeCenterBase = verts.length;
+    dodecaEdges.forEach(function (e) {
+      verts.push([(dodeca[e[0]][0] + dodeca[e[1]][0]) * 0.5, (dodeca[e[0]][1] + dodeca[e[1]][1]) * 0.5, (dodeca[e[0]][2] + dodeca[e[1]][2]) * 0.5]);
+    });
+    var faces = [];
+    for (var fi2 = 0; fi2 < 12; fi2++) {
+      var face = dodecaFaces[fi2];
+      for (var k3 = 0; k3 < 5; k3++) {
+        var vertex = face[k3], next = face[(k3 + 1) % 5], previous = face[(k3 + 4) % 5];
+        var nE = edgeMap[Math.min(vertex, next) + '-' + Math.max(vertex, next)];
+        var pE = edgeMap[Math.min(vertex, previous) + '-' + Math.max(vertex, previous)];
+        faces.push([vertex, edgeCenterBase + nE, faceCenterBase + fi2, edgeCenterBase + pE]);
+      }
+    }
+    // outward winding
+    for (var f3 = 0; f3 < faces.length; f3++) {
+      var fa = faces[f3];
+      var A = verts[fa[0]], B = verts[fa[1]], Cc = verts[fa[2]];
+      var nrm = vnorm(vcross(vsub(B, A), vsub(Cc, A)));
+      var ctr = [0, 0, 0];
+      for (var q = 0; q < 4; q++) { ctr[0] += verts[fa[q]][0]; ctr[1] += verts[fa[q]][1]; ctr[2] += verts[fa[q]][2]; }
+      if (vdot(nrm, ctr) < 0) faces[f3] = [fa[0], fa[3], fa[2], fa[1]];
+    }
+    var rmax2 = 0;
+    verts.forEach(function (p) { var r = vlen(p); if (r > rmax2) rmax2 = r; });
+    verts.forEach(function (p) { p[0] /= rmax2; p[1] /= rmax2; p[2] /= rmax2; });
+    return { verts: verts, faces: faces };
   }
 
   // find all faces of the convex hull: every supporting plane with ≥3 members
@@ -1359,7 +1457,7 @@ var CORE = (function () {
 
   return {
     D_NM: D_NM, SQ3: SQ3, GAP0: GAP0, DELTA: DELTA, P: P,
-    archimedean: archimedean, truncatedIcosa: truncatedIcosa, findFaces: findFaces, dualSolid: dualSolid, buildCellMesh: buildCellMesh,
+    archimedean: archimedean, truncatedIcosa: truncatedIcosa, rhombicHexecont: rhombicHexecont, findFaces: findFaces, dualSolid: dualSolid, buildCellMesh: buildCellMesh,
     createSim: createSim, stepPhysics: stepPhysics, applyPush: applyPush,
     fireLaser: fireLaser, fireCoolPulse: fireCoolPulse, bandEnergyEv: bandEnergyEv, groupVelNmFs: groupVelNmFs,
     updateVoids: updateVoids, computeRDF: computeRDF, computeHist: computeHist,
@@ -2112,7 +2210,9 @@ var CORE = (function () {
     // the truncated icosahedron's own pentagon/hexagon panel rings
     var solid = S.solidName === 'truncated-icosahedron'
       ? (function () { var V = C.truncatedIcosa(); return { verts: V, faces: C.findFaces(V).map(function (fc) { return fc.idx; }) }; })()
-      : C.dualSolid(C.archimedean(S.solidName));
+      : S.solidName === 'rhombic-hexecontahedron'
+        ? C.rhombicHexecont()
+        : C.dualSolid(C.archimedean(S.solidName));
     var mesh = C.buildCellMesh(solid, S.subdiv);
     if (unitWirePos) { gl.deleteBuffer(unitWirePos); gl.deleteBuffer(unitWireIdx); gl.deleteBuffer(unitFacet); gl.deleteBuffer(unitGlintPos); }
     if (vaoWire) { gl.deleteVertexArray(vaoWire); gl.deleteVertexArray(vaoFacet); gl.deleteVertexArray(vaoGlint); gl.deleteVertexArray(vaoSel); }
