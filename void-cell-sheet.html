@@ -191,6 +191,8 @@
     </div>
   </div>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">cell scale</span><input type="range" id="cellscale" min="0.4" max="1.3" step="0.01" value="0.95"><span class="val" id="cellscaleval">0.95</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">seam ×</span><input type="range" id="seamk" min="0.3" max="3" step="0.05" value="1"><span class="val" id="seamkval">1.00</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">mirror ×</span><input type="range" id="mirrk" min="0" max="1.3" step="0.05" value="1"><span class="val" id="mirrkval">1.00</span></div>
   <label>VISIBILITY</label>
   <div class="row">
     <label class="chk"><input type="checkbox" id="vgap" checked> inter-voids</label>
@@ -1494,6 +1496,8 @@ var CORE = (function () {
     'uniform float uBondHalfW;',
     'uniform int uSurfMode;',
     'uniform float uMagMix;',
+    'uniform float uSeamK;',
+    'uniform float uMirrK;',
     'uniform int uMagPal;',
     'out vec4 o;',
     'const float PI = 3.14159265359;',
@@ -1871,13 +1875,13 @@ var CORE = (function () {
     '      float nbrStep = max(length(dWdx + bestT * dRdx), length(dWdy + bestT * dRdy));',
     '      float nbrPx = clamp(nbrStep / max(bestSph.w, 1e-4), 1e-4, 1.5);',
     '      float nbrZoom = 1.0 - smoothstep(0.055, 0.17, nbrPx);',
-    '      float nSeamW = max(0.0085, 0.60 * nbrPx);',
+    '      float nSeamW = max(0.0085, 0.60 * nbrPx) * uSeamK;',
     '      float nSeam = (1.0 - smoothstep(nSeamW - nbrPx * 0.35, nSeamW + nbrPx * 0.42, dNbrEdge)) * nbrZoom;',
     '      float nBevel = (1.0 - smoothstep(nSeamW * 0.75, nSeamW * 1.9 + nbrPx * 0.4, dNbrEdge)) * (1.0 - nSeam) * nbrZoom;',
     '      nbrShade = mix(nbrShade, vec3(0.02, 0.03, 0.06), nSeam * 0.90);',
     '      nbrShade += vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nNl1) * nBevel * 0.58;',
     '      float nbrFade = exp(-0.72 * bestT / max(uGapScale, 0.35));',
-    '      envAlpha = clamp((0.46 + 0.38 * fresnel) * reflWeight * nbrFade, 0.0, 0.84);',
+    '      envAlpha = clamp((0.46 + 0.38 * fresnel) * reflWeight * nbrFade * uMirrK, 0.0, min(0.98, 0.84 * uMirrK));',
     '      envCol = nbrShade;',
     '    }',
     '    // 2) Ray-trace Layer A & Layer B graphene bond sheets (occluded behind any closer neighbor ball)',
@@ -1904,14 +1908,14 @@ var CORE = (function () {
     '    }',
     '    col = mix(baseCol, envCol, envAlpha);',
     '    float atomGlow = max(rA.y, rB.y) * reflWeight;',
-    '    float blend = clamp(reflA * reflWeight * (0.57 + 0.36 * fresnel), 0.0, 0.87);',
+    '    float blend = clamp(reflA * reflWeight * (0.57 + 0.36 * fresnel) * uMirrK, 0.0, min(0.98, 0.87 * uMirrK));',
     '    col = mix(col, reflCol, blend) + vec3(1.0, 0.98, 0.92) * atomGlow * (0.35 + 0.35 * fresnel);',
     '  }',
     '  // Zoom-dependent kite facet edges (dark mirror-tile grout seam + micro-bevel glint)',
     '  float edgeZoom = 1.0 - smoothstep(0.055, 0.16, pxUnit);',
     '  if (edgeZoom > 0.002) {',
     '    float dKite = min(min(vEdge.x, vEdge.y), min(vEdge.z, vEdge.w));',
-    '    float seamW = max(0.0075, 0.58 * pxUnit);',
+    '    float seamW = max(0.0075, 0.58 * pxUnit) * uSeamK;',
     '    float seamM = (1.0 - smoothstep(seamW - pxUnit * 0.35, seamW + pxUnit * 0.42, dKite)) * edgeZoom;',
     '    float bevelM = (1.0 - smoothstep(seamW * 0.75, seamW * 1.9 + pxUnit * 0.4, dKite)) * (1.0 - seamM) * edgeZoom;',
     '    col = mix(col, vec3(0.02, 0.03, 0.06), seamM * 0.90);',
@@ -2070,7 +2074,7 @@ var CORE = (function () {
     sim: null, paused: false, fps: 60,
     twist: 1.1, sizeN: 160, tempK: 0, bondPx: 2, needles: true, trails: true,
     mode: 0, surfMode: 0, magGrad: false, magPal: 0,
-    solidName: 'rhombicosidodecahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3,
+    solidName: 'rhombicosidodecahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3, seamK: 1, mirrK: 1,
     visI: true, visA: false, visB: false, atoms: false, bonds: false,
     tool: 0, probe: -1, probeType: -1,
     lrad: 3.5, lamp: 50, loam: 2, lkmag: 2.5, lkdir: 0, autoPulse: false,
@@ -2560,6 +2564,14 @@ var CORE = (function () {
     S.cellScale = +e.target.value;
     document.getElementById('cellscaleval').textContent = S.cellScale.toFixed(2);
   });
+  document.getElementById('seamk').addEventListener('input', function (e) {
+    S.seamK = +e.target.value;
+    document.getElementById('seamkval').textContent = S.seamK.toFixed(2);
+  });
+  document.getElementById('mirrk').addEventListener('input', function (e) {
+    S.mirrK = +e.target.value;
+    document.getElementById('mirrkval').textContent = S.mirrK.toFixed(2);
+  });
   document.getElementById('zzx').addEventListener('input', function (e) {
     S.zzx = +e.target.value;
     document.getElementById('zzxval').textContent = S.zzx.toFixed(1);
@@ -2870,6 +2882,8 @@ var CORE = (function () {
         gl.uniform1i(progFacet.u.uSurfMode, S.surfMode);
         gl.uniform1f(progFacet.u.uMagMix, effMagMix);
         gl.uniform1i(progFacet.u.uMagPal, S.magPal);
+        gl.uniform1f(progFacet.u.uSeamK, S.seamK);
+        gl.uniform1f(progFacet.u.uMirrK, S.mirrK);
         gl.enable(gl.CULL_FACE);
         gl.cullFace(gl.BACK);
         gl.bindVertexArray(vaoFacet);
