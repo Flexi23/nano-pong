@@ -1766,8 +1766,12 @@ var CORE = (function () {
     '  vec3 col = baseCol;',
     // TRANSLUCENCY (the "glass" slider): Fresnel-profiled see-through —
     // face-on the cell becomes transparent (the sheets and neighbors behind
-    // blend through), at the silhouette it stays opaque like real glass
-    '  alpha = alpha * mix(1.0, clamp(0.16 + 0.66 * pow(1.0 - ndvPos, 1.35), 0.12, 0.95), uGlassK);',
+    // blend through), at the silhouette it stays opaque like real glass.
+    // ENERGY-PRESERVING: the output is PREMULTIPLIED (the pass blends with
+    // ONE, ONE_MINUS_SRC_ALPHA) — the facet keeps its full light while the
+    // glass factor only opens the channel to the background, so opening
+    // the glass does NOT darken the cell over the dark scene
+    '  float aGlass = alpha * mix(1.0, clamp(0.16 + 0.66 * pow(1.0 - ndvPos, 1.35), 0.12, 0.95), uGlassK);',
     '  if (ndv > 0.0 && reflWeight > 0.001) {',
     '    // 1) Ray-trace closest neighboring void ball (2-ring hex neighborhood + adjacent layers)',
     '    float bestT = 1e9;',
@@ -1927,7 +1931,7 @@ var CORE = (function () {
     '    col = mix(col, vec3(0.02, 0.03, 0.06), seamM * 0.90);',
     '    col += (vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nl1) + vec3(0.35) * rim) * bevelM * 0.58;',
     '  }',
-    '  o = vec4(col, alpha);',
+    '  o = vec4(col * alpha, aGlass);',
     '}'
   ].join('\n');
 
@@ -2850,6 +2854,11 @@ var CORE = (function () {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
       if (S.style === 0 || S.style === 2) {          // mirror (disco) pass
+        // PREMULTIPLIED alpha for the facet pass (the shader outputs
+        // col·alpha with alpha = void alpha × glass): the surface keeps
+        // its full light while the glass factor only opens the channel
+        // to the background — see-through without darkening
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(progFacet.p);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, posTex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, voidPosTex);
@@ -2901,6 +2910,7 @@ var CORE = (function () {
         gl.drawArraysInstanced(gl.TRIANGLES, 0, nFacetVerts, total);
         gl.disable(gl.CULL_FACE);
         gl.activeTexture(gl.TEXTURE0);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);   // restore standard blending
       }
       if (S.bonds) {                                  // legacy per-atom bonds — thickened lines
         gl.useProgram(progBond.p);
