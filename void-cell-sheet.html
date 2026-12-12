@@ -219,7 +219,7 @@
   <label>VIEW</label>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">z ×</span><input type="range" id="zzx" min="1" max="8" step="0.1" value="3"><span class="val" id="zzxval">3.0</span></div>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">bond px</span><input type="range" id="bondpx" min="1" max="6" step="0.5" value="2"><span class="val" id="bondpxval">2.0</span></div>
-  <div class="row"><button id="reset" style="flex:1">reset (R)</button><button id="pause" style="flex:1">pause (␣)</button></div>
+  <div class="row"><button id="reset" style="flex:1">reset (R)</button><button id="resetfield" style="flex:1" title="Clear the EM field state: flux needles, quaternion spectra, magnetic axes, trails and laser pulses — without touching the lattice positions">clear field (E)</button><button id="pause" style="flex:1">pause (␣)</button></div>
 </div>
 
 <div id="plots" class="panel">
@@ -2818,7 +2818,26 @@ var CORE = (function () {
   document.getElementById('vneedles').onchange = function (e) { S.needles = e.target.checked; };
   document.getElementById('vtrails').onchange = function (e) { S.trails = e.target.checked; if (!S.trails && trailHist) { trailHist.fill(0); nTrailSegs = 0; } };
   document.getElementById('reset').onclick = resetSim;
+  document.getElementById('resetfield').onclick = resetField;
   document.getElementById('pause').onclick = togglePause;
+  function resetField() {
+    // CLEAR THE EM FIELD STATE only — the lattice positions, velocities and
+    // temperature stay untouched: zero the flux vectors (magnetic needle
+    // axes and strengths), the quaternion spectrum bands, the phason
+    // proxy, the void rotation quaternions (back to identity), the laser
+    // pulse list and the needle tip trails.
+    var sim = S.sim;
+    sim.bands.fill(0);
+    sim.zeta.fill(0);
+    sim.fluxIntra.fill(0);
+    sim.fluxInter.fill(0);
+    sim.pulses.length = 0;
+    sim.voidQuat.fill(0);
+    for (var qi = 0; qi < sim.voidQuat.length; qi += 4) sim.voidQuat[qi + 3] = 1;
+    if (trailHist) trailHist.fill(0);
+    trailHead = 0; nTrailSegs = 0;
+    needleMeanJ = 0;
+  }
   function resetSim() {
     var sim = S.sim;
     sim.pos.set(sim.rest); sim.vel.fill(0); sim.bands.fill(0); sim.zeta.fill(0);
@@ -2836,6 +2855,7 @@ var CORE = (function () {
   window.addEventListener('keydown', function (e) {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyR') resetSim();
+    else if (e.code === 'KeyE') resetField();
     else if (e.code === 'KeyL') setTool(S.tool === 2 ? 0 : 2);
     else if (e.code === 'KeyF') fireCurrentLaser();
     else if (e.code === 'KeyC') { if (S.sim) C.fireCoolPulse(S.sim, { x: S.sim.wcx, y: S.sim.wcy }); }
