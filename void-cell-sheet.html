@@ -1252,7 +1252,8 @@ var CORE = (function () {
         }
         var o = 14 * v;
         instArr[o] = cx * D2; instArr[o + 1] = cy * D2; instArr[o + 2] = cz * D2 * zzx;
-        var rEq = Math.sqrt(r1 * r2) * cs * D2;          // equivalent sphere — never elongated
+        var rEq = 0.707 * cs * D2;   // FIXED: ideal hexagon gyration (d/√2) — no
+                                      // thermal/flux growth (the rotation shows activity)
         instArr[o + 3] = rEq; instArr[o + 4] = rEq; instArr[o + 5] = rEq;
         instArr[o + 6] = 0; instArr[o + 7] = 0; instArr[o + 8] = qsh; instArr[o + 9] = qch;
         instArr[o + 10] = cr; instArr[o + 11] = cg; instArr[o + 12] = cb; instArr[o + 13] = ca;
@@ -1295,8 +1296,12 @@ var CORE = (function () {
       statInter[so + 5] = cxI; statInter[so + 6] = cyI; statInter[so + 7] = czA;
       acc[12] += regl; acc[13] += regl * regl;
       if (regl > 0.82) acc[14] += 1; else if (regl < 0.25) acc[15] += 1;
-      // radius: open channel at AA (|reg| = d), pinched at AB — spherical
-      var rOpen = (0.10 + 0.82 * regl) * cs * D2;
+      // radius: GAP-BASED — bigger spheroid where the layers are FARTHER apart
+      // (AA stacking: large inter-layer gap from repulsion), smaller where they
+      // nest closer (AB: small gap). Shows the physical distance, not the
+      // stacking type. The gap in d units ranges [GAP0, GAP0+DELTA].
+      var gapN = Math.max(0, Math.min(1, (gap - GAP0) / (DELTA + 1e-6)));
+      var rOpen = (0.15 + 0.75 * gapN) * cs * D2;
       // orientation frozen for now (identity quaternion)
       // color
       var crI = 0.2, cgI = 0.28, cbI = 0.4, caI = 0.7, ccI;
