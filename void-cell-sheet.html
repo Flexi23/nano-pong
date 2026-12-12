@@ -2601,7 +2601,9 @@ var CORE = (function () {
     drag = { x: e.clientX, y: e.clientY, b: e.button, moved: false };
     if (e.button === 0 && S.tool === 2 && !e.shiftKey) laserAt(e.clientX, e.clientY, true);
   });
+  var cursorPos = null;   // live cursor position for the auto-pulse to follow
   canvas.addEventListener('pointermove', function (e) {
+    cursorPos = { x: e.clientX, y: e.clientY };
     if (!drag) return;
     var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.total = (drag.total || 0) + Math.abs(dx) + Math.abs(dy);
@@ -2877,7 +2879,14 @@ var CORE = (function () {
       if (!S.paused) {
         if (S.autoPulse && (now - lastAutoPulseT) > 1100) {
           lastAutoPulseT = now;
-          fireCurrentLaser();
+          // follow the cursor: the pulse fires at the current mouse position
+          // (unprojected onto the void sheet), falling back to the last laser
+          // spot when the cursor has not yet entered the canvas
+          if (cursorPos) {
+            laserAt(cursorPos.x, cursorPos.y, true);
+          } else {
+            fireCurrentLaser();
+          }
         }
         sim.Tset = S.tempK;
         C.stepPhysics(sim);
