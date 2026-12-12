@@ -163,7 +163,7 @@
     <option value="8">flux |J| (kinetic)</option>
   </select></div>
   <div class="row">
-    <span style="color:#8fa7c2;font-size:10px">surface</span>
+    <span style="color:#8fa7c2;font-size:10px">material</span>
     <select id="surfshade" style="flex:1">
       <option value="0" selected>mirror + bonds</option>
       <option value="1">magnetic dipole</option>
@@ -175,12 +175,12 @@
     </select>
   </div>
   <div class="row">
-    <label class="chk" title="Display magnetic principal axis as a North–South color gradient across each void (M)"><input type="checkbox" id="maggrad"> mag axis (M)</label>
+    <span style="color:#8fa7c2;font-size:10px">palette</span>
     <select id="magpal" style="flex:1" title="Magnetic principal axis color gradient palette">
-      <option value="0" selected>N↔S electric</option>
+      <option value="0">N↔S electric</option>
       <option value="1">plasma swirl</option>
       <option value="2">aurora gold–violet</option>
-      <option value="3">spectral prism</option>
+      <option value="3" selected>spectral prism</option>
       <option value="4">black/white equator</option>
       <option value="5">Rayleigh scattering</option>
       <option value="6">chromatic abrasion (glass edge)</option>
@@ -2263,7 +2263,7 @@ var CORE = (function () {
   var S = {
     sim: null, paused: false, fps: 60,
     twist: 1.1, sizeN: 160, tempK: 0, bondPx: 2, needles: true, trails: true,
-    mode: 7, surfMode: 0, magGrad: false, magPal: 0,
+    mode: 7, surfMode: 0, magGrad: false, magPal: 3,
     solidName: 'rhombic-triacontahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3, seamK: 1, mirrK: 1, glassK: 0.5,
     visI: true, visA: false, visB: false, atoms: false, bonds: false,
     tool: 0, probe: -1, probeType: -1,
@@ -2784,7 +2784,6 @@ var CORE = (function () {
   document.getElementById('shade').addEventListener('change', function (e) { S.mode = +e.target.value; });
   document.getElementById('cellgeom').addEventListener('change', function (e) { S.solidName = e.target.value; buildCellGeometry(); });
   document.getElementById('surfshade').addEventListener('change', function (e) { S.surfMode = +e.target.value; });
-  document.getElementById('maggrad').onchange = function (e) { S.magGrad = e.target.checked; };
   document.getElementById('magpal').addEventListener('change', function (e) { S.magPal = +e.target.value; });
   document.getElementById('cellscale').addEventListener('input', function (e) {
     S.cellScale = +e.target.value;
@@ -2864,7 +2863,7 @@ var CORE = (function () {
     else if (e.code === 'KeyB') { S.visB = !S.visB; document.getElementById('vB').checked = S.visB; }
     else if (e.code === 'KeyN') { S.needles = !S.needles; document.getElementById('vneedles').checked = S.needles; }
     else if (e.code === 'KeyT') { S.trails = !S.trails; document.getElementById('vtrails').checked = S.trails; if (!S.trails && trailHist) { trailHist.fill(0); nTrailSegs = 0; } }
-    else if (e.code === 'KeyM') { S.magGrad = !S.magGrad; document.getElementById('maggrad').checked = S.magGrad; }
+    else if (e.code === 'KeyM') { S.mode = (S.mode === 7) ? 0 : 7; document.getElementById('shade').value = '' + S.mode; }
     else if (e.code === 'KeyS') { S.surfMode = (S.surfMode + 1) % 7; document.getElementById('surfshade').value = '' + S.surfMode; }
     else if (e.code.startsWith('Digit')) {
       var d = +e.code.slice(5) - 1;
@@ -3190,7 +3189,7 @@ var CORE = (function () {
         gl.uniform1f(progFacet.u.uZB, (C.GAP0 + 0.5 * C.DELTA) * C.D_NM * S.zzx);
         gl.uniform1f(progFacet.u.uGapScale, C.GAP0 * C.D_NM * S.zzx);
         gl.uniform1f(progFacet.u.uBondHalfW, 0.048 * (0.5 + 0.25 * S.bondPx));
-        var effMagMix = (S.mode === 7 || S.surfMode === 1) ? 1.0 : (S.magGrad ? 0.78 : 0.0);
+        var effMagMix = (S.mode === 7) ? 1.0 : 0.0;   // only the shade mode drives the mag overlay
         gl.uniform1i(progFacet.u.uSurfMode, S.surfMode);
         gl.uniform1f(progFacet.u.uMagMix, effMagMix);
         gl.uniform1i(progFacet.u.uMagPal, S.magPal);
