@@ -181,6 +181,7 @@
       <option value="1">plasma swirl</option>
       <option value="2">aurora gold–violet</option>
       <option value="3">spectral prism</option>
+      <option value="4">black/white equator</option>
     </select>
   </div>
   <label>CELL — geometry</label>
@@ -1549,6 +1550,7 @@ var CORE = (function () {
     'out vec4 vColor;',
     qrotGLSL,
     'vec3 magGradW(float s, int pal){',
+    '  if (pal == 4) { float side = smoothstep(-0.015, 0.015, s); return mix(vec3(0.05), vec3(0.95), side); }',
     '  float t = clamp(s * 0.5 + 0.5, 0.0, 1.0);',
     '  if (pal == 0) { vec3 c0=vec3(0.08,0.04,0.42), c1=vec3(0.04,0.34,1.0), c2=vec3(0.0,0.92,1.0), c3=vec3(0.84,1.0,0.96), c4=vec3(1.0,0.82,0.12), c5=vec3(1.0,0.30,0.04), c6=vec3(1.0,0.04,0.38);',
     '    float x = t * 6.0; if (x < 1.0) return mix(c0,c1,x); if (x < 2.0) return mix(c1,c2,x-1.0); if (x < 3.0) return mix(c2,c3,x-2.0); if (x < 4.0) return mix(c3,c4,x-3.0); if (x < 5.0) return mix(c4,c5,x-4.0); return mix(c5,c6,x-5.0); }',
@@ -1671,6 +1673,13 @@ var CORE = (function () {
     '  if (t > 1e-4 && t < bestT) { bestT = t; bestId = nid; bestSph = sp; }',
     '}',
     'vec3 magGradient(float s, int pal){',
+    '  if (pal == 4) {',
+    '    // BLACK/WHITE BISECTION along the magnetic equator: the two',
+    '    // hemispheres of the magnetic axis as a hard monochrome cut',
+    '    // (hair-thin AA band at proj = 0)',
+    '    float side = smoothstep(-0.015, 0.015, s);',
+    '    return mix(vec3(0.03, 0.03, 0.04), vec3(0.97, 0.97, 0.95), side);',
+    '  }',
     '  float t = clamp(s * 0.5 + 0.5, 0.0, 1.0);',
     '  if (pal == 0) {',
     '    // N↔S electric: UV-indigo → cobalt → neon cyan → pearl-mint equator → solar gold → molten orange → blazing crimson-magenta',
@@ -1729,6 +1738,14 @@ var CORE = (function () {
     '  float dyn = pow(m, 0.72) * (1.0 + 0.22 * over);',
     '  float sScaled = clamp(proj * dyn, -1.0, 1.0);',
     '  vec3 gradCol = magGradient(sScaled, pal);',
+    '  if (pal == 4) {',
+    '    // clean bisection: no prism color play, no equator ring, no polar',
+    '    // caps — the hard black/white hemisphere cut stands alone',
+    '    float magAct4 = smoothstep(0.0, 0.20, m);',
+    '    magGlow = gradCol * 0.08 * m * magAct4;',
+    '    if (magMix > 0.95) { return mix(vec3(0.16, 0.17, 0.20), gradCol, magAct4); }',
+    '    return mix(baseAlb, gradCol, clamp(magMix * (pow(m, 0.78) + 0.20 * over), 0.0, 0.96));',
+    '  }',
     '  // Iridescent color play (Farbspiel) driven by spin-frame azimuth, viewing angle, and overdrive',
     '  float spinPhase = atan(spinDir.y, spinDir.x) * 0.48 + spinDir.z * 1.4;',
     '  vec3 prism = 0.5 + 0.5 * cos(6.28318 * (0.36 * proj + 0.52 * (1.0 - ndvPos) + 0.24 * spinPhase + 0.30 * over + vec3(0.0, 0.33, 0.67)));',
