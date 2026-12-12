@@ -2582,7 +2582,7 @@ var CORE = (function () {
     var w = (sim.winMaxX - sim.winMinX) * C.D_NM, h = (sim.winMaxY - sim.winMinY) * C.D_NM;
     var cx = (sim.winMaxX + sim.winMinX) / 2 * C.D_NM, cy = (sim.winMaxY + sim.winMinY) / 2 * C.D_NM;
     cam.target = [cx, cy, C.GAP0 * 0.5 * C.D_NM * S.zzx];
-    cam.dist = Math.max(w, h) * 1.35 + 8;
+    cam.dist = Math.max(w, h) * 0.72 + 4;   // closer default (user preference)
     cam.yaw = Math.atan2(h, w) - Math.PI;
     cam.pitch = 1.05;   // tilted (~60° elevation) so the void balls overlap in depth
   }
