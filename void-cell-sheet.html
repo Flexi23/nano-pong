@@ -186,10 +186,10 @@
   </div>
   <label>CELL — geometry</label>
   <div class="row"><select id="cellgeom" style="flex:1">
-    <option value="rhombicosidodecahedron" selected>deltoidal hexecontahedron (60 kites)</option>
+    <option value="rhombicosidodecahedron">deltoidal hexecontahedron (60 kites)</option>
     <option value="truncated-icosahedron">C₆₀ fullerene (truncated icosahedron)</option>
     <option value="rhombic-hexecontahedron">Spikey — rhombic hexecontahedron (60 golden rhombi)</option>
-    <option value="rhombic-triacontahedron">rhombic triacontahedron (30 golden rhombi)</option>
+    <option value="rhombic-triacontahedron" selected>rhombic triacontahedron (30 golden rhombi)</option>
   </select></div>
   <div class="row">
     <div class="seg" id="styleseg">
@@ -199,7 +199,7 @@
   <div class="row"><span style="color:#8fa7c2;font-size:10px">cell scale</span><input type="range" id="cellscale" min="0.4" max="1.3" step="0.01" value="0.95"><span class="val" id="cellscaleval">0.95</span></div>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">seam ×</span><input type="range" id="seamk" min="0.3" max="3" step="0.05" value="1"><span class="val" id="seamkval">1.00</span></div>
   <div class="row"><span style="color:#8fa7c2;font-size:10px">mirror ×</span><input type="range" id="mirrk" min="0" max="1.3" step="0.05" value="1"><span class="val" id="mirrkval">1.00</span></div>
-  <div class="row"><span style="color:#8fa7c2;font-size:10px">glass</span><input type="range" id="glassk" min="0" max="1" step="0.02" value="0"><span class="val" id="glasskval">0.00</span></div>
+  <div class="row"><span style="color:#8fa7c2;font-size:10px">glass</span><input type="range" id="glassk" min="0" max="1" step="0.02" value="0.5"><span class="val" id="glasskval">0.50</span></div>
   <label>VISIBILITY</label>
   <div class="row">
     <label class="chk"><input type="checkbox" id="vgap" checked> inter-voids</label>
@@ -2030,7 +2030,7 @@ var CORE = (function () {
     '      float nSeam = (1.0 - smoothstep(nSeamW - nbrPx * 0.35, nSeamW + nbrPx * 0.42, dNbrEdge)) * nbrZoom;',
     '      float nBevel = (1.0 - smoothstep(nSeamW * 0.75, nSeamW * 1.9 + nbrPx * 0.4, dNbrEdge)) * (1.0 - nSeam) * nbrZoom;',
     '      nbrShade = mix(nbrShade, vec3(0.02, 0.03, 0.06), nSeam * 0.90);',
-    '      nbrShade += vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nNl1) * nBevel * 0.58;',
+    '      nbrShade = mix(nbrShade, vec3(1.0) - nbrShade, nBevel * 0.85);',
     '      float nbrFade = exp(-0.72 * bestT / max(uGapScale, 0.35));',
     '      envAlpha = clamp((0.46 + 0.38 * fresnel) * reflWeight * nbrFade * uMirrK, 0.0, min(0.98, 0.84 * uMirrK));',
     '      envCol = nbrShade;',
@@ -2070,7 +2070,10 @@ var CORE = (function () {
     '    float seamM = (1.0 - smoothstep(seamW - pxUnit * 0.35, seamW + pxUnit * 0.42, dKite)) * edgeZoom;',
     '    float bevelM = (1.0 - smoothstep(seamW * 0.75, seamW * 1.9 + pxUnit * 0.4, dKite)) * (1.0 - seamM) * edgeZoom;',
     '    col = mix(col, vec3(0.02, 0.03, 0.06), seamM * 0.90);',
-    '    col += (vec3(0.78, 0.90, 1.0) * (0.28 + 0.72 * nl1) + vec3(0.35) * rim) * bevelM * 0.58;',
+    '    // INVERTED EDGE BAND (instead of the former white bevel glint): the',
+    '    // rim around each facet shows the photographic negative of the',
+    '    // reflected texture — no bright transition on dark facets',
+    '    col = mix(col, vec3(1.0) - col, bevelM);',
     '  }',
     '  o = vec4(col * alpha, aGlass);',
     '}'
@@ -2225,7 +2228,7 @@ var CORE = (function () {
     sim: null, paused: false, fps: 60,
     twist: 1.1, sizeN: 160, tempK: 0, bondPx: 2, needles: true, trails: true,
     mode: 0, surfMode: 0, magGrad: false, magPal: 0,
-    solidName: 'rhombicosidodecahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3, seamK: 1, mirrK: 1, glassK: 0,
+    solidName: 'rhombic-triacontahedron', subdiv: 0, style: 0, cellScale: 0.95, zzx: 3, seamK: 1, mirrK: 1, glassK: 0.5,
     visI: true, visA: false, visB: false, atoms: false, bonds: false,
     tool: 0, probe: -1, probeType: -1,
     lrad: 3.5, lamp: 50, loam: 2, lkmag: 2.5, lkdir: 0, autoPulse: false,
