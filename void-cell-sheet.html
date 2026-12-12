@@ -3442,7 +3442,49 @@ var CORE = (function () {
   document.getElementById('tempval').textContent = '0.00 K';
   buildSim();
   frame();
+  drawStartupFace();
+
+// ── startup face: fire a series of laser pulses that trace two eyes and a
+// mouth onto the dragon-shaped bilayer — the face emerges as magnetic flux
+// activity and hot spots on the void-cell lattice
+function drawStartupFace() {
+  var sim = S.sim;
+  if (!sim) return;
+  var cx = sim.wcx, cy = sim.wcy;
+  var w = sim.winMaxX - sim.winMinX, h = sim.winMaxY - sim.winMinY;
+  var sigma = 2.5, fluence = 45;   // visible but gentle
+  var pts = [];
+  // LEFT EYE: circle of 14 points
+  var eR = 0.055 * Math.min(w, h);
+  var leX = cx - 0.22 * w, leY = cy + 0.14 * h;
+  for (var a = 0; a < 14; a++) {
+    var th = a / 14 * 2 * Math.PI;
+    pts.push([leX + eR * Math.cos(th), leY + eR * Math.sin(th)]);
+  }
+  // RIGHT EYE: circle of 14 points
+  var reX = cx + 0.22 * w;
+  for (a = 0; a < 14; a++) {
+    th = a / 14 * 2 * Math.PI;
+    pts.push([reX + eR * Math.cos(th), leY + eR * Math.sin(th)]);
+  }
+  // MOUTH: smile arc of 16 points (π → 2π, opening upward toward the eyes)
+  var mR = 0.16 * w, mY = cy - 0.04 * h;
+  for (a = 0; a <= 16; a++) {
+    var phi = Math.PI + (a / 16) * Math.PI;
+    pts.push([cx + mR * Math.cos(phi), mY + mR * 0.55 * Math.sin(phi)]);
+  }
+  // fire the sequence: ~110ms per point, starting after a settling pause
+  for (var i = 0; i < pts.length; i++) {
+    (function (p, delay) {
+      setTimeout(function () {
+        if (S.sim !== sim) return;   // sim was rebuilt mid-draw
+        C.fireLaser(sim, { x: p[0], y: p[1], sigmaNm: sigma, fluence: fluence, oam: 0, kmag: 0, kdirDeg: 0 });
+      }, delay);
+    })(pts[i], 1600 + i * 110);
+  }
+}
 })();
+
 </script>
 </body>
 </html>
