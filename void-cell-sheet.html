@@ -3458,10 +3458,10 @@ function drawStartupFace() {
   // initial perspective: the camera-right direction projected onto the
   // sheet plane guarantees both eyes sit at the same screen height
   var camRx = -Math.sin(cam.yaw), camRy = Math.cos(cam.yaw);
-  var camUx = Math.cos(cam.yaw), camUy = Math.sin(cam.yaw);
+  var camUx = -Math.cos(cam.yaw), camUy = -Math.sin(cam.yaw);  // AWAY from camera = UP on screen
   // LEFT EYE: circle of 14 points
-  var eR = 0.055 * Math.min(w, h);
-  var eyeOff = 0.20 * w, eyeH = 0.10 * w;
+  var eR = 0.035 * Math.min(w, h);                              // smaller
+  var eyeOff = 0.13 * w, eyeH = 0.10 * w;                       // closer together
   var leX = cx - eyeOff * camRx + eyeH * camUx;
   var leY = cy - eyeOff * camRy + eyeH * camUy;
   for (var a = 0; a < 14; a++) {
