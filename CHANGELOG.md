@@ -4,6 +4,59 @@ All notable changes to **nano-pong** are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project is
 MIT-licensed (see [LICENSE](LICENSE)).
 
+## [1.2.0] — 2026-12-12
+
+### Added — void-cell-sheet
+
+- **C₆₀ fullerene geometry** — the void cells can render as the truncated
+  icosahedron (12 pentagon + 20 hexagon mirror panels, 60 carbon-vertex
+  glints, grout seams along the 90 fullerene bonds — the soccer-ball look).
+- **Spikey** — the rhombic hexecontahedron (60 congruent golden rhombi,
+  nonconvex; the Wolfram mascot, ported from the dome-mapper foldable
+  geometry).
+- **Rhombic triacontahedron** — the convex little brother (30 golden rhombi,
+  Catalan dual of the icosidodecahedron). Now the DEFAULT geometry.
+- **Rayleigh scattering palette** — λ⁻⁴ wavelength dependence from deep
+  indigo through sky blue to sunset red (the sky from noon to dusk).
+- **Chromatic abrasion palette** — thin-film stress birefringence fringes
+  at glass mirror edges (alternating yellow/magenta/cyan bands toward the
+  poles).
+- **Black/white equator palette** — hard monochrome hemisphere bisection
+  along the magnetic equator.
+- **Startup face** — a series of vortex laser pulses traces two eyes and a
+  smile onto the dragon-shaped bilayer on load.
+- **EM field reset button (E)** — zeroes flux needles, quaternion spectra,
+  magnetic axes, trails and laser pulses without touching the lattice.
+- **Auto-pulse follows the cursor** — the periodic pulse train fires at the
+  live mouse position.
+
+### Changed — void-cell-sheet
+
+- **Spheroid size shows the inter-layer GAP** (physical distance between
+  the layers), not the moiré registry (stacking type) — and no longer
+  grows with thermal/flux activity (the rotation shows that).
+- **Inverted facet edge bands** — the seam core carries the photographic
+  negative of the reflected texture (white edges on black, blue where
+  yellow, dark where bright); line width halved twice.
+- **Bipolar flux needles** — protrude from both poles, width halved.
+- **Material/palette separation** — the surface select is now "material"
+  (purely rendering style), the magpal select is "palette" (color gradient);
+  the mag axis checkbox is gone (shade mode 7 drives it exclusively).
+  Spectral prism is the default palette.
+- **Closer default camera**, tilted initial view (~60°), landscape framing.
+- **Default translucency 0.5** (glass), energy-preserving premultiplied
+  blending with back-to-front depth sort.
+- **Seam × / mirror × / glass sliders** — adjustable facet edge width,
+  reflection strength and translucency.
+
+### Fixed — void-cell-sheet
+
+- **Glass no longer darkens** — premultiplied alpha keeps the surface at
+  full brightness while the background bleeds through.
+- **Depth-culled neighbors** — translucent cells no longer depth-cull the
+  balls behind them (depth writes disabled when glass is open, plus a
+  counting-sort back-to-front instance stream).
+
 ## [1.1.0] — 2026-12-06
 
 ### Added
@@ -126,5 +179,6 @@ Initial release.
   density/current/rainbow shading for atoms and bonds, kernel-on-edges
   visualization, Pong mode.
 
+[v1.2.0]: https://github.com/Flexi23/nano-pong/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/Flexi23/nano-pong/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/Flexi23/nano-pong/releases/tag/v1.0.0
